@@ -9,6 +9,7 @@ import {
   createReminderRule, updateReminderRule, toggleReminderRule, deleteReminderRule,
 } from "@/actions/billing-reminders.actions";
 import { callAction } from "@/lib/run-action";
+import { formatDateTimeLong } from "@/lib/format-date";
 
 /**
  * Las reglas de cobro, escritas por quien cobra.
@@ -27,6 +28,9 @@ export type Regla = {
   body: string;
   isActive: boolean;
   enviados: number;
+  createdAt: Date | string;
+  /** Desde cuándo cuenta. Se reinicia cada vez que la regla se vuelve a encender. */
+  activeSince: Date | string;
 };
 
 const ICONOS: Record<ReminderChannel, typeof Mail> = {
@@ -122,6 +126,16 @@ export function ReminderRules({
               <p style={{ fontSize: "0.8125rem", color: "var(--app-text-muted)", margin: "0.2rem 0 0" }}>
                 {cuando(regla.offsetDays)}
                 {regla.enviados > 0 && ` · ${regla.enviados} enviado${regla.enviados === 1 ? "" : "s"}`}
+              </p>
+              {/* Sin estas fechas no hay forma de explicar por qué una factura
+                  vencida no recibió aviso. */}
+              <p style={{ fontSize: "0.75rem", color: "var(--app-text-muted)", margin: "0.35rem 0 0", lineHeight: 1.5 }}>
+                Creada el {formatDateTimeLong(regla.createdAt)}
+                <span style={{ display: "block" }}>
+                  {regla.isActive
+                    ? `Cuenta desde el ${formatDateTimeLong(regla.activeSince)}: no envía avisos que tocaban antes de ese día.`
+                    : "Al encenderla contará desde ese momento."}
+                </span>
               </p>
 
               <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.5rem", flexWrap: "wrap" }}>

@@ -50,6 +50,8 @@ export default async function RecordatoriosPage() {
     body: r.body,
     isActive: r.isActive,
     enviados: r._count.sent,
+    createdAt: r.createdAt,
+    activeSince: r.activeSince,
   }));
 
   return (

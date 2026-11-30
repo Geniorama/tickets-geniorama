@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.151.0] — 2026-11-30
+
+### Fechas de las reglas de recordatorio
+- En «Recordatorios de cobro», cada regla muestra la fecha y hora en que se creó.
+- Las reglas activas muestran además desde cuándo cuentan (se reinicia al volver a encenderlas), que es lo que decide si una factura vencida recibe aviso o no.
+
 ## [1.150.0] — 2026-11-26
 
 ### Anular facturas y cuentas de cobro, y su cementerio
