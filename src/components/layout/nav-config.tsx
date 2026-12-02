@@ -3,7 +3,7 @@ import {
   BarChart3, FolderKanban, ListTodo, TrendingUp, Server as ServerIcon, Globe,
   KeyRound, Plug, Sparkles, Repeat, Webhook, LayoutList, LayoutTemplate,
   CalendarClock, Wrench, Briefcase, ShieldCheck, Handshake, Target, Receipt,
-  History, FileText, MessageSquare, Gauge, MessagesSquare,
+  History, FileText, MessageSquare, Gauge, MessagesSquare, MessageCircle,
 } from "lucide-react";
 import { GenieIcon } from "@/components/ui/genie-icon";
 import type { AppKey, Role } from "@/generated/prisma";
@@ -45,7 +45,7 @@ export type NavSection = {
 };
 
 /** Funciones que dependen del plan o de la configuración, no del rol. */
-export type NavFeature = "agentChat";
+export type NavFeature = "agentChat" | "chat";
 
 const STAFF = ["ADMINISTRADOR", "COLABORADOR"] as const;
 const ADMIN = ["ADMINISTRADOR"] as const;
@@ -119,6 +119,8 @@ export const ALWAYS_VISIBLE: NavSection[] = [
   { href: "/dashboard",    label: "Inicio",       icon: LayoutDashboard },
   { href: "/gerencial",    label: "Gerencia",     icon: Gauge, roles: ["ADMINISTRADOR"], anyApp: ["FACTURACION"] },
   { href: "/panel",        label: "Panel",        icon: LayoutList,    roles: STAFF, anyApp: WORK_APPS },
+  // El equipo siempre; un cliente, si está en el chat de algún proyecto
+  { href: "/chat",         label: "Chat",         icon: MessageCircle, roles: ["CLIENTE", ...STAFF], feature: "chat" },
   { href: "/mi-asistente", label: "GENIA", icon: GenieIcon, roles: ["CLIENTE", ...STAFF], feature: "agentChat" },
   { href: "/boveda",       label: "Bóveda",       icon: KeyRound },
   { href: "/agendar",      label: "Agendar",      icon: CalendarClock },

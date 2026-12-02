@@ -6,6 +6,7 @@ import { Topbar } from "./topbar";
 import { FloatingTimer } from "./floating-timer";
 import { AgentChatFab } from "@/components/agent-chat/agent-chat-fab";
 import { TourController } from "@/components/tour/tour-controller";
+import { ChatProvider } from "@/providers/chat-provider";
 import type { Session } from "next-auth";
 import type { AccessLevel, AppKey, Role } from "@/generated/prisma";
 import type { NavFeature } from "./nav-config";
@@ -50,44 +51,46 @@ export function DashboardShell({
   }
 
   return (
-    <div className="flex h-dvh" style={{ backgroundColor: "var(--app-sidebar-bg)" }}>
-      {/* Backdrop mobile */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+    <ChatProvider userId={user.id} enabled={features.includes("chat")}>
+      <div className="flex h-dvh" style={{ backgroundColor: "var(--app-sidebar-bg)" }}>
+        {/* Backdrop mobile */}
+        {sidebarOpen && (
+          <div
+            className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
 
-      <Sidebar
-        role={role}
-        apps={apps}
-        levels={levels}
-        features={features}
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        collapsed={collapsed}
-        onToggleCollapsed={toggleCollapsed}
-      />
-
-      <div className="flex flex-col flex-1 overflow-hidden min-w-0">
-        <Topbar
-          user={user}
-          avatarUrl={avatarUrl}
-          unreadCount={unreadCount}
-          onMenuClick={() => setSidebarOpen((v) => !v)}
+        <Sidebar
+          role={role}
+          apps={apps}
+          levels={levels}
+          features={features}
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          collapsed={collapsed}
+          onToggleCollapsed={toggleCollapsed}
         />
-        <main
-          className="flex-1 overflow-y-auto p-4 md:p-6"
-          style={{ backgroundColor: "var(--app-content-bg)" }}
-        >
-          {children}
-        </main>
+
+        <div className="flex flex-col flex-1 overflow-hidden min-w-0">
+          <Topbar
+            user={user}
+            avatarUrl={avatarUrl}
+            unreadCount={unreadCount}
+            onMenuClick={() => setSidebarOpen((v) => !v)}
+          />
+          <main
+            className="flex-1 overflow-y-auto p-4 md:p-6"
+            style={{ backgroundColor: "var(--app-content-bg)" }}
+          >
+            {children}
+          </main>
+        </div>
+
+        <FloatingTimer />
+        {features.includes("agentChat") && <AgentChatFab />}
+        <TourController role={role} />
       </div>
-
-      <FloatingTimer />
-      {features.includes("agentChat") && <AgentChatFab />}
-      <TourController role={role} />
-    </div>
+    </ChatProvider>
   );
 }

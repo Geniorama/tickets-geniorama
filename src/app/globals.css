@@ -121,6 +121,15 @@
   --app-icon-color:     rgba(255, 255, 255, 0.3);
   --app-footer-text:    rgba(255, 255, 255, 0.3);
   --app-input-bg:       #121940;
+  /* El chat: fondo de la conversación, aparte de su lista y su cabecera */
+  --chat-canvas:        #090d28;
+  --chat-own-bg:        #3b1752;
+  --chat-own-bd:        rgba(253, 19, 132, 0.35);
+  --chat-divider:       rgba(255, 255, 255, 0.12);
+  /* Etiquetas de tickets, tareas y proyectos citados */
+  --ref-fg:             #c7d2fe;
+  --ref-bg:             rgba(129, 140, 248, 0.16);
+  --ref-bd:             rgba(165, 180, 252, 0.35);
   --app-input-text:     #d4daee;
   --app-placeholder:    #5f6c98;
   --app-scrollbar-track: #0f1538;
@@ -221,6 +230,13 @@ html.light {
   --app-icon-color:     rgba(0, 10, 61, 0.35);
   --app-footer-text:    rgba(0, 10, 61, 0.3);
   --app-input-bg:       #ffffff;
+  --chat-canvas:        #eef1fb;
+  --chat-own-bg:        #ffe0ef;
+  --chat-own-bd:        #f9b8d8;
+  --chat-divider:       rgba(0, 10, 61, 0.14);
+  --ref-fg:             #4338ca;
+  --ref-bg:             #ffffff;
+  --ref-bd:             #c7d2fe;
   --app-input-text:     #1a1a3e;
   --app-placeholder:    #9aa5c8;
   --app-scrollbar-track: #dde5ff;

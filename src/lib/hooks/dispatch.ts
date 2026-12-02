@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma";
 import type { EntityType } from "@/generated/prisma";
 import { recordActivity } from "@/lib/activity/record";
 import { entityLabel } from "@/lib/activity/label";
+import { postStatusToChat } from "@/lib/chat/status-feed";
 import type { HookEvent } from "@/lib/hooks/events";
 import {
   APP_URL,
@@ -298,6 +299,10 @@ export function emitTicketHook(
   opts: { actor?: HookActor; changes?: HookChanges } = {},
 ): void {
   logToHistory("TICKET", ticketId, event, opts);
+  // Mismo embudo para el chat: por aquí pasa el cambio venga de donde venga
+  if (event === "ticket.status_changed") {
+    void postStatusToChat({ kind: "ticket", entityId: ticketId, actorId: opts.actor?.id, from: opts.changes?.status?.from, to: opts.changes?.status?.to });
+  }
   void emitHook({ event, actor: opts.actor, changes: opts.changes, load: () => ticketPayload(ticketId) });
 }
 
@@ -307,6 +312,9 @@ export function emitTaskHook(
   opts: { actor?: HookActor; changes?: HookChanges; projectId?: string | null; projectIsPrivate?: boolean } = {},
 ): void {
   logToHistory("TASK", taskId, event, opts);
+  if (event === "task.status_changed") {
+    void postStatusToChat({ kind: "task", entityId: taskId, actorId: opts.actor?.id, from: opts.changes?.status?.from, to: opts.changes?.status?.to });
+  }
   void (async () => {
     let projectId = opts.projectId ?? null;
     let isPrivate = opts.projectIsPrivate;

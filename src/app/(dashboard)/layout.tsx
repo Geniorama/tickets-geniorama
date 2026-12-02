@@ -8,6 +8,8 @@ import type { ActiveTimer } from "@/providers/timer-provider";
 import { findRunningTimerForUser } from "@/lib/time-entries";
 import { getAccessibleApps, getGrants } from "@/lib/access/can";
 import { agentChatAvailableFor } from "@/lib/agent-chat";
+import { clientMemberships } from "@/lib/chat/access";
+import { isStaff } from "@/lib/roles";
 import { FeedbackWidget } from "@/components/feedback/feedback-widget";
 import { GeniaWhatsAppBanner } from "@/components/layout/genia-whatsapp-banner";
 import { clientHasPlanFeature } from "@/lib/plans.server";
@@ -27,7 +29,7 @@ export default async function DashboardLayout({
   const userId = session.user.id;
 
   // Queries ligeras: count + findFirst — no bloquean significativamente
-  const [unreadCount, runningTimer, me, apps, levels, agentChat] = await Promise.all([
+  const [unreadCount, runningTimer, me, apps, levels, agentChat, hasChat] = await Promise.all([
     prisma.notification.count({
       where: { userId, isRead: false },
     }),
@@ -42,6 +44,8 @@ export default async function DashboardLayout({
     getGrants(userId),
     // El chat con el agente: al equipo siempre; a los clientes con el agente en su plan.
     agentChatAvailableFor(userId).catch(() => false),
+    isStaff(session.user.role) ||
+      clientMemberships(userId).then((m) => m.length > 0).catch(() => false),
   ]);
 
   // El banner de GENIA: clientes con el agente en su plan a quienes les falta el
@@ -69,7 +73,7 @@ export default async function DashboardLayout({
         role={session.user.role}
         apps={apps}
         levels={levels}
-        features={agentChat ? ["agentChat"] : []}
+        features={[...(agentChat ? ["agentChat" as const] : []), ...(hasChat ? ["chat" as const] : [])]}
         user={session.user}
         avatarUrl={me?.avatarUrl ?? null}
         unreadCount={unreadCount}

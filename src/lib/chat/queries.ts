@@ -1,0 +1,181 @@
+import { prisma } from "@/lib/prisma";
+import { canOpenModule } from "@/lib/access/can";
+import { isStaff } from "@/lib/roles";
+import { chatProjectWhere, clientMemberships, type ChatActor } from "./access";
+import {
+  defaultStatusFeed,
+  GENERAL_CHANNEL,
+  isStoredChannel,
+  MESSAGE_PAGE_SIZE,
+  type ChannelKind,
+  type ChatChannel,
+  type ChatMessage,
+} from "./types";
+import { sortChannels } from "./sort";
+
+/** Cómo se guarda un canal en un mensaje: sirve para filtrar y para crear. */
+export const channelColumns = (channel: string) =>
+  isStoredChannel(channel)
+    ? { projectId: null, channelId: channel }
+    : { projectId: channel === GENERAL_CHANNEL ? null : channel, channelId: null };
+
+export const channelOf = (row: { projectId: string | null; channelId: string | null }) =>
+  row.channelId ?? row.projectId ?? GENERAL_CHANNEL;
+
+export const messageSelect = {
+  id: true,
+  projectId: true,
+  channelId: true,
+  authorId: true,
+  body: true,
+  createdAt: true,
+  editedAt: true,
+  deletedAt: true,
+  isSystem: true,
+  author: { select: { name: true, role: true } },
+} as const;
+
+type Row = {
+  id: string;
+  projectId: string | null;
+  channelId: string | null;
+  authorId: string;
+  body: string;
+  createdAt: Date;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  isSystem: boolean;
+  author: { name: string; role: string };
+};
+
+export function toChatMessage(row: Row): ChatMessage {
+  return {
+    id: row.id,
+    channel: channelOf(row),
+    authorId: row.authorId,
+    authorName: row.author.name,
+    fromClient: row.author.role === "CLIENTE",
+    body: row.deletedAt ? "" : row.body,
+    createdAt: row.createdAt.toISOString(),
+    editedAt: row.editedAt?.toISOString() ?? null,
+    deleted: Boolean(row.deletedAt),
+    system: row.isSystem,
+  };
+}
+
+/**
+ * Una página del canal, en orden cronológico. `before` es el id del más antiguo
+ * que ya se tiene; `since`, desde cuándo puede ver quien pregunta.
+ */
+export async function listMessages(channel: string, before?: string, since?: Date) {
+  const rows = await prisma.teamMessage.findMany({
+    where: { ...channelColumns(channel), ...(since ? { createdAt: { gte: since } } : {}) },
+    select: messageSelect,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: MESSAGE_PAGE_SIZE + 1,
+    ...(before ? { cursor: { id: before }, skip: 1 } : {}),
+  });
+  const hasMore = rows.length > MESSAGE_PAGE_SIZE;
+  return { messages: rows.slice(0, MESSAGE_PAGE_SIZE).reverse().map(toChatMessage), hasMore };
+}
+
+export async function getStatusFeed(channel: string) {
+  const row = await prisma.teamChatSetting.findUnique({ where: { channel } });
+  return row ? { taskStatus: row.taskStatus, ticketStatus: row.ticketStatus } : defaultStatusFeed(channel);
+}
+
+async function unreadByChannel(userId: string, isClient: boolean): Promise<Map<string, number>> {
+  const rows = await prisma.$queryRaw<{ channel: string; unread: number }[]>`
+    SELECT COALESCE(m.channel_id, m.project_id, ${GENERAL_CHANNEL}) AS channel, COUNT(*)::int AS unread
+    FROM team_messages m
+    LEFT JOIN team_chat_reads r
+      ON r.user_id = ${userId} AND r.channel = COALESCE(m.channel_id, m.project_id, ${GENERAL_CHANNEL})
+    LEFT JOIN team_channel_members cm ON cm.channel_id = m.channel_id AND cm.user_id = ${userId}
+    WHERE m.author_id <> ${userId}
+      AND (NOT ${isClient} OR m.created_at >= cm.joined_at)
+      AND m.deleted_at IS NULL
+      AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)
+    GROUP BY 1
+  `;
+  return new Map(rows.map((r) => [r.channel, r.unread]));
+}
+
+/**
+ * Los canales de alguien: el general, los propios en que está y sus proyectos,
+ * cada grupo con los de actividad más reciente primero. Un proyecto inactivo solo aparece si tiene algo sin leer (o si
+ * es el que se está abriendo, `include`).
+ */
+export async function listChannels(actor: ChatActor, include?: string): Promise<ChatChannel[]> {
+  if (!isStaff(actor.role)) return listClientChannels(actor.id);
+  const hasProjects = await canOpenModule(actor, "PROYECTOS");
+  const [unread, last, custom, withClient, projects] = await Promise.all([
+    unreadByChannel(actor.id, false),
+    prisma.teamMessage.groupBy({ by: ["projectId", "channelId"], _max: { createdAt: true } }),
+    prisma.teamChannel.findMany({
+      where: { projectId: null, ...(actor.role === "ADMINISTRADOR" ? {} : { members: { some: { userId: actor.id } } }) },
+      select: { id: true, name: true },
+    }),
+    hasProjects
+      ? prisma.teamChannel.findMany({
+          where: { project: chatProjectWhere(actor) },
+          select: { id: true, projectId: true, project: { select: { name: true } } },
+        })
+      : [],
+    hasProjects
+      ? prisma.project.findMany({
+          where: chatProjectWhere(actor),
+          select: { id: true, name: true, isPrivate: true, isActive: true, isDraft: true },
+        })
+      : [],
+  ]);
+  const lastAt = new Map(last.map((l) => [channelOf(l), l._max.createdAt?.toISOString() ?? null]));
+  const toChannel = (kind: ChannelKind, channel: string, name: string, isPrivate: boolean): ChatChannel => ({
+    kind,
+    channel,
+    name,
+    isPrivate,
+    lastMessageAt: lastAt.get(channel) ?? null,
+    unread: unread.get(channel) ?? 0,
+  });
+
+  const projectChannels = projects
+    .filter((p) => p.isActive || p.isDraft || unread.has(p.id) || p.id === include)
+    .map((p) => toChannel("project", p.id, p.name, p.isPrivate));
+
+  return sortChannels([
+    toChannel("general", GENERAL_CHANNEL, "General", false),
+    ...custom.map((c) => toChannel("custom", c.id, c.name, false)),
+    ...withClient.map((c) => ({ ...toChannel("client", c.id, c.project!.name, false), projectId: c.projectId! })),
+    ...projectChannels,
+  ]);
+}
+
+/** Un cliente solo tiene los canales de sus proyectos, y nada anterior a su entrada. */
+async function listClientChannels(userId: string): Promise<ChatChannel[]> {
+  const mine = await clientMemberships(userId);
+  if (mine.length === 0) return [];
+  const [unread, last] = await Promise.all([
+    unreadByChannel(userId, true),
+    prisma.teamMessage.groupBy({
+      by: ["channelId"],
+      where: { channelId: { in: mine.map((m) => m.channelId) } },
+      _max: { createdAt: true },
+    }),
+  ]);
+  const lastAt = new Map(last.map((l) => [l.channelId, l._max.createdAt]));
+
+  return sortChannels(
+    mine.map((m) => {
+      const at = lastAt.get(m.channelId);
+      return {
+        kind: "client" as const,
+        channel: m.channelId,
+        projectId: m.channel.projectId!,
+        name: m.channel.project!.name,
+        isPrivate: false,
+        lastMessageAt: at && at >= m.joinedAt ? at.toISOString() : null,
+        unread: unread.get(m.channelId) ?? 0,
+      };
+    }),
+  );
+}

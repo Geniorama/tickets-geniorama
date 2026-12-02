@@ -10,6 +10,8 @@ import { LEVEL_ORDER } from "@/lib/access/apps";
 import { cn } from "@/lib/utils";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { AppLauncher } from "./app-launcher";
+import { UnreadBadge } from "@/components/chat/unread-badge";
+import { useChat } from "@/providers/chat-provider";
 import { APP_SECTIONS, ALWAYS_VISIBLE, appForPath, type NavCapability, type NavFeature, type NavSection } from "./nav-config";
 
 /** Mismo umbral que `can()` en el servidor. */
@@ -54,6 +56,7 @@ export function Sidebar({
   onToggleCollapsed?: () => void;
 }) {
   const pathname  = usePathname();
+  const chatUnread = useChat()?.totalUnread ?? 0;
   const { theme } = useTheme();
   const [mounted, setMounted] = useState(false);
   // Se recuerda el último módulo visitado para que las páginas transversales
@@ -120,7 +123,7 @@ export function Sidebar({
           data-tour-id={item.href}
           title={collapsed ? item.label : undefined}
           className={cn(
-            "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
+            "relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
             collapsed && "lg:justify-center lg:px-2 lg:gap-0",
           )}
           style={active ? { backgroundColor: "#fd1384", color: "#ffffff" } : { color: "var(--app-nav-text)" }}
@@ -140,6 +143,11 @@ export function Sidebar({
         >
           <Icon className="w-4 h-4 shrink-0" style={{ color: active ? "#ffffff" : "var(--app-icon-color)" }} />
           <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
+          {item.href === "/chat" && chatUnread > 0 && (
+            <span className={cn("ml-auto", collapsed && "lg:absolute lg:right-0 lg:top-0 lg:ml-0")}>
+              <UnreadBadge count={chatUnread} inverted={active} />
+            </span>
+          )}
         </Link>
       </li>
     );

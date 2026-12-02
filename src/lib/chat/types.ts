@@ -1,0 +1,69 @@
+/**
+ * Lo que comparten el servidor y el navegador sobre el chat del equipo.
+ * Sin Prisma ni módulos de Node: lo importan componentes cliente.
+ */
+
+/** El canal de todo el equipo. Los demás son ids de proyecto o de un canal guardado. */
+export const GENERAL_CHANNEL = "general";
+
+/** Los canales que crean los administradores se reconocen por este prefijo. */
+export const CUSTOM_CHANNEL_PREFIX = "ch_";
+export const isCustomChannel = (channel: string) => channel.startsWith(CUSTOM_CHANNEL_PREFIX);
+/** El canal de un proyecto en el que se habla con su cliente, aparte del interno. */
+export const CLIENT_CHANNEL_PREFIX = "cl_";
+export const isClientChannel = (channel: string) => channel.startsWith(CLIENT_CHANNEL_PREFIX);
+/** Los que tienen fila propia en la base (equipo o cliente). */
+export const isStoredChannel = (channel: string) => isCustomChannel(channel) || isClientChannel(channel);
+export const isProjectChannel = (channel: string) => channel !== GENERAL_CHANNEL && !isStoredChannel(channel);
+export const MAX_CHANNEL_NAME_LENGTH = 60;
+
+export type ChannelKind = "general" | "custom" | "client" | "project";
+
+export const MAX_MESSAGE_LENGTH = 4000;
+export const MESSAGE_PAGE_SIZE = 50;
+
+export type ChatMessage = {
+  id: string;
+  channel: string;
+  authorId: string;
+  authorName: string;
+  fromClient: boolean;
+  body: string;
+  createdAt: string;
+  editedAt: string | null;
+  deleted: boolean;
+  /** Anuncio automático: no se edita ni se borra. */
+  system: boolean;
+};
+
+export type ChatStatusFeed = { taskStatus: boolean; ticketStatus: boolean };
+
+export type ChatChannel = {
+  channel: string;
+  kind: ChannelKind;
+  /** El proyecto de un canal con el cliente. */
+  projectId?: string;
+  name: string;
+  isPrivate: boolean;
+  lastMessageAt: string | null;
+  unread: number;
+};
+
+export type ChatPerson = { id: string; name: string; isClient?: boolean };
+
+export type ChatEvent =
+  | { type: "message"; message: ChatMessage }
+  | { type: "update"; message: ChatMessage }
+  /** Se creó, cambió o borró un canal: hay que volver a pedir la lista y el acceso. */
+  | { type: "channels" }
+  /** Alguien leyó un canal; solo le llega a sus propias pestañas. */
+  | { type: "read"; channel: string; userId: string };
+
+/**
+ * Lo que anuncia un canal mientras nadie lo cambie: el de un proyecto, sus
+ * tareas; el General nada, para que no se llene con lo de todos.
+ */
+export const defaultStatusFeed = (channel: string): ChatStatusFeed => ({
+  taskStatus: isProjectChannel(channel),
+  ticketStatus: false,
+});

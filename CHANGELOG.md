@@ -14,6 +14,21 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.153.0] — 2026-12-02
+
+### Chat del equipo
+- Nueva página «Chat» con un canal **General** y uno por proyecto. Cada proyecto tiene además un botón «Chat» que abre el suyo.
+- Al General entra todo el equipo; a un proyecto, los administradores, el responsable, sus miembros y quienes tengan tareas asignadas (en los privados, solo miembros y administradores). Hace falta el módulo Proyectos.
+- Los mensajes llegan en tiempo real, con contador de no leídos en el menú y en cada canal.
+- Los mensajes propios salen a la derecha y los de los demás a la izquierda, cada uno en su burbuja.
+- Menciones con `@`: avisan por la campana y push, sin correo, WhatsApp ni Google Chat.
+- Con `#` se citan tareas, tickets y proyectos, buscando por título o número; quedan como enlace. Solo se ofrece lo que quien escribe puede ver; el título lo lee todo el canal, y abrirlo sigue pidiendo permiso.
+- Avisos de cambios de estado, que se ajustan desde la campana de cada chat: el de un proyecto anuncia sus tareas (encendido de entrada); el General puede anunciar tickets y tareas, nunca las de proyectos privados (apagado de entrada). Los cambian los administradores y, en su proyecto, el responsable.
+- Cada quien puede editar y borrar sus mensajes. Al borrar, el texto se elimina de la base.
+- Chat con el cliente: un administrador puede abrir, aparte del chat interno de un proyecto, un canal con los clientes que ya pueden ver ese proyecto. Cada cliente ve solo lo escrito desde que se le añade y no entra a ningún otro canal. El equipo ve un aviso permanente de que ahí leen clientes, y con `#` solo se ofrece lo de ese proyecto y los tickets de su empresa.
+- Los administradores pueden crear canales propios, elegir sus miembros, renombrarlos y eliminarlos (con sus mensajes). Entran sus miembros y los administradores, y los cambios se aplican al momento.
+- Migración aditiva (`team_messages`, `team_chat_reads`, `team_chat_settings`, `team_channels`, `team_channel_members`). El reparto en tiempo real vive en memoria: la app debe seguir en un solo proceso.
+
 ## [1.152.0] — 2026-12-01
 
 ### Registro de WhatsApp para GENIA, con aceptación de la política de privacidad

@@ -37,7 +37,8 @@ export function AgentChatFab() {
   const [loadError, setLoadError] = useState(false);
   const [isLoading, startLoad] = useTransition();
 
-  if (pathname === "/mi-asistente" || pathname.startsWith("/mi-asistente/")) return null;
+  // En el chat del equipo el botón taparía el de enviar
+  if (pathname === "/chat" || pathname === "/mi-asistente" || pathname.startsWith("/mi-asistente/")) return null;
 
   function toggle() {
     if (open) {

@@ -10,7 +10,7 @@ import { TaskList } from "./task-list";
 import { TaskKanban } from "./task-kanban";
 import { TaskCalendar } from "./task-calendar";
 import { formatDate } from "@/lib/format-date";
-import { Plus, Pencil, List, LayoutGrid, CalendarDays, User2, Building2, Calendar, Lock, Webhook } from "lucide-react";
+import { Plus, Pencil, List, LayoutGrid, CalendarDays, User2, Building2, Calendar, Lock, Webhook, MessageCircle } from "lucide-react";
 import { deleteProject, publishProject } from "@/actions/project.actions";
 import { fireAction } from "@/lib/run-action";
 import { ProjectVaultPanel } from "@/components/vault/project-vault-panel";
@@ -236,6 +236,27 @@ export function ProjectDetail({
             {isAdmin && !project.isDraft
               ? <ProjectActiveSwitch projectId={project.id} projectName={project.name} isActive={project.isActive} />
               : <ProjectStatusBadge project={project} />}
+            {isStaff && (
+              <Link
+                className="btn-m"
+                href={`/chat?c=${project.id}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.25rem",
+                  fontSize: "0.8125rem",
+                  color: "#fd1384",
+                  border: "1px solid rgba(253,19,132,0.3)",
+                  borderRadius: "0.375rem",
+                  padding: "0.25rem 0.625rem",
+                  textDecoration: "none",
+                  fontWeight: 500,
+                }}
+              >
+                <MessageCircle style={{ width: "0.875rem", height: "0.875rem" }} />
+                Chat
+              </Link>
+            )}
             {isAdmin && (
               <>
                 <Link

@@ -87,7 +87,8 @@ export function FeedbackWidget() {
   }
 
   // Sin sesión no hay dashboard, y esto solo se monta dentro de él.
-  if (!pathname) return null;
+  // En el chat, además, el botón flotante taparía el de enviar.
+  if (!pathname || pathname === "/chat") return null;
 
   return (
     <>

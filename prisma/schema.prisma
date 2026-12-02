@@ -496,6 +496,10 @@ model User {
 
   // Chat con el agente de atención dentro de la plataforma
   agentChatMessages AgentChatMessage[]
+  teamMessages  TeamMessage[]
+  teamChatReads TeamChatRead[]
+  teamChannels  TeamChannelMember[]
+
 
   @@map("users")
 }
@@ -693,6 +697,9 @@ model Project {
   favorites          ProjectFavorite[]
   recurringTemplates RecurringTaskTemplate[]
   hooks              Hook[]
+  chatMessages       TeamMessage[]
+  clientChannel      TeamChannel?
+
 
   @@map("projects")
 }
@@ -1970,6 +1977,89 @@ model AgentChatMessage {
   @@index([userId, createdAt])
   @@index([conversationId, createdAt])
   @@map("agent_chat_messages")
+}
+
+// Chat del equipo: un canal general, uno por proyecto y los que creen los
+// administradores. No tiene que ver con
+// el chat del agente (AgentChatMessage). Quién entra a cada canal lo decide
+// src/lib/chat/access.ts.
+model TeamMessage {
+  id        String    @id @default(cuid())
+  /// Sin proyecto ni canal propio es el General.
+  projectId String?   @map("project_id")
+  channelId String?   @map("channel_id")
+  authorId  String    @map("author_id")
+  /// Markdown, con menciones `@[Nombre](userId)`. Queda vacío al borrarlo.
+  body      String    @db.Text
+  createdAt DateTime  @default(now()) @map("created_at")
+  editedAt  DateTime? @map("edited_at")
+  deletedAt DateTime? @map("deleted_at")
+  /// Anuncio automático de un cambio de estado, a nombre de quien lo hizo.
+  isSystem  Boolean   @default(false) @map("is_system")
+
+  project Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  channel TeamChannel? @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author  User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@index([channelId, createdAt])
+  @@map("team_messages")
+}
+
+/// Canal creado por un administrador. Dos clases, por el prefijo del id:
+/// "ch_" es un canal del equipo con los miembros que se elijan; "cl_" es el
+/// canal con el cliente de un proyecto, cuyos miembros son solo clientes (el
+/// equipo entra el que entre al proyecto).
+model TeamChannel {
+  id        String   @id
+  name      String
+  /// Solo en los canales con el cliente.
+  projectId String?  @unique @map("project_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project  Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  members  TeamChannelMember[]
+  messages TeamMessage[]
+
+  @@map("team_channels")
+}
+
+model TeamChannelMember {
+  channelId String @map("channel_id")
+  userId    String @map("user_id")
+  /// Un cliente solo ve lo escrito desde este momento.
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  channel TeamChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, userId])
+  @@index([userId])
+  @@map("team_channel_members")
+}
+
+/// Qué cambios de estado anuncia cada canal (ver src/lib/chat/status-feed.ts).
+model TeamChatSetting {
+  /// "general" o el id del proyecto.
+  channel      String  @id
+  taskStatus   Boolean @default(false) @map("task_status")
+  /// Solo tiene efecto en el General: los tickets no pertenecen a un proyecto.
+  ticketStatus Boolean @default(false) @map("ticket_status")
+
+  @@map("team_chat_settings")
+}
+
+/// Hasta cuándo ha leído cada persona un canal.
+model TeamChatRead {
+  userId     String   @map("user_id")
+  /// "general" o el id del proyecto.
+  channel    String
+  lastReadAt DateTime @map("last_read_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channel])
+  @@map("team_chat_reads")
 }
 
 // ─── OAuth 2.1 para el servidor MCP ──────────────────────────────────────────
