@@ -14,6 +14,16 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.152.0] — 2026-12-01
+
+### Registro de WhatsApp para GENIA, con aceptación de la política de privacidad
+- Banner para los clientes con GENIA en su plan que no tienen número o no han aceptado la política. Lleva a «GENIA por WhatsApp» (`/mi-asistente/whatsapp`), donde registran el número y autorizan los mensajes. Se puede cerrar hasta la siguiente visita.
+- Al terminar el registro se muestra el número de GENIA (+57 311 836 4663) y el botón «Abrir chat en WhatsApp».
+- En «Mis integraciones», el cliente debe aceptar la política al poner un número nuevo o dejar los avisos encendidos. Apagarlos o borrar el número no lo pide; borrarlo retira la aceptación.
+- Se guarda la fecha y la versión aceptada (migración aditiva). Quien ya tenía número sigue siendo atendido mientras no acepte.
+- Página pública `/privacidad` con el **borrador** de la política.
+- Todo queda apagado hasta publicar la política (`published` en `src/lib/genia/policy.ts`): mientras tanto no hay banner ni se pide aceptar, y el borrador solo lo ven los administradores.
+
 ## [1.151.0] — 2026-11-30
 
 ### Fechas de las reglas de recordatorio

@@ -9,6 +9,9 @@ import { findRunningTimerForUser } from "@/lib/time-entries";
 import { getAccessibleApps, getGrants } from "@/lib/access/can";
 import { agentChatAvailableFor } from "@/lib/agent-chat";
 import { FeedbackWidget } from "@/components/feedback/feedback-widget";
+import { GeniaWhatsAppBanner } from "@/components/layout/genia-whatsapp-banner";
+import { clientHasPlanFeature } from "@/lib/plans.server";
+import { consentAccepted, consentRequired } from "@/lib/genia/policy";
 
 // Evitar que Next.js cachee el layout protegido en el cliente.
 // Sin esto, después del logout el router cache puede servir el dashboard
@@ -33,13 +36,20 @@ export default async function DashboardLayout({
     findRunningTimerForUser(userId),
     prisma.user.findUnique({
       where: { id: userId },
-      select: { avatarUrl: true },
+      select: { avatarUrl: true, whatsappPhone: true, whatsappConsentVersion: true },
     }),
     getAccessibleApps(session.user),
     getGrants(userId),
     // El chat con el agente: al equipo siempre; a los clientes con el agente en su plan.
     agentChatAvailableFor(userId).catch(() => false),
   ]);
+
+  // El banner de GENIA: clientes con el agente en su plan a quienes les falta el
+  // número o aceptar la política. El plan solo se consulta si les falta algo.
+  const geniaPending =
+    consentRequired(session.user.role) &&
+    !(me?.whatsappPhone && consentAccepted(me.whatsappConsentVersion)) &&
+    (await clientHasPlanFeature(userId, "aiAgent").catch(() => false));
 
   const initialTimers: ActiveTimer[] = runningTimer
     ? [
@@ -67,6 +77,7 @@ export default async function DashboardLayout({
         <Suspense fallback={null}>
           <OverdueAlertLoader userId={userId} />
         </Suspense>
+        {geniaPending && <GeniaWhatsAppBanner userId={userId} hasPhone={Boolean(me?.whatsappPhone)} />}
         {children}
         <FeedbackWidget />
       </DashboardShell>

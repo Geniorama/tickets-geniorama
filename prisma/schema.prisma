@@ -415,8 +415,13 @@ model User {
   whatsappEnabled Boolean  @default(false) @map("whatsapp_enabled")
   /// Categorías que quiere recibir (ver src/lib/notification-categories.ts).
   whatsappEvents  String[] @default([]) @map("whatsapp_events")
+  /// Cuándo aceptó la política de privacidad para recibir mensajes por
+  /// WhatsApp y qué versión (ver src/lib/genia/policy.ts). Se borran al
+  /// quitar el número.
+  whatsappConsentAt      DateTime? @map("whatsapp_consent_at")
+  whatsappConsentVersion String?   @map("whatsapp_consent_version")
 
-  createdAt         DateTime @default(now()) @map("created_at")
+  createdAt        DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   companies       Company[]

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getRequiredSession } from "@/lib/auth-helpers";
 import { requireCan } from "@/lib/access/can";
 import { normalizePhone } from "@/lib/crm/phone";
+import { GENIA_POLICY, consentAccepted, consentRequired } from "@/lib/genia/policy";
 import { NOTIFICATION_CATEGORY_KEYS } from "@/lib/notification-categories";
 import { WHATSAPP_EVENT_BY_TYPE } from "@/lib/whatsapp/config";
 import { getWhatsAppSettings, sendWhatsAppTemplate, whatsappTokenConfigured } from "@/lib/whatsapp/send";
@@ -16,6 +17,10 @@ export type MyWhatsApp = {
   events: string[];
   /** El administrador ya dejó el canal listo: emisor, clave y al menos una plantilla. */
   available: boolean;
+  /** Tiene que aceptar la política de privacidad para guardar su número. */
+  consentRequired: boolean;
+  /** Ya aceptó la versión vigente. */
+  consentAccepted: boolean;
 };
 
 async function channelReady() {
@@ -29,7 +34,7 @@ export async function getMyWhatsApp(): Promise<MyWhatsApp> {
   const [user, { ready }] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { whatsappPhone: true, whatsappEnabled: true, whatsappEvents: true },
+      select: { whatsappPhone: true, whatsappEnabled: true, whatsappEvents: true, whatsappConsentVersion: true },
     }),
     channelReady(),
   ]);
@@ -38,6 +43,8 @@ export async function getMyWhatsApp(): Promise<MyWhatsApp> {
     enabled: user?.whatsappEnabled ?? false,
     events: user?.whatsappEvents ?? [],
     available: ready,
+    consentRequired: consentRequired(session.user.role),
+    consentAccepted: consentAccepted(user?.whatsappConsentVersion),
   };
 }
 
@@ -46,13 +53,22 @@ const mySchema = z.object({
   number: z.string().max(30),
   enabled: z.boolean(),
   events: z.array(z.enum(NOTIFICATION_CATEGORY_KEYS as [string, ...string[]])),
+  acceptPolicy: z.boolean().default(false),
 });
+
+const CONSENT_ERROR = "Para guardar tu número tienes que aceptar la política de privacidad.";
+
+const consentNow = () => ({ whatsappConsentAt: new Date(), whatsappConsentVersion: GENIA_POLICY.version });
 
 /**
  * Guarda el número y el consentimiento. Activar es la autorización que pide
  * WhatsApp para escribirle a alguien: nadie queda activado por otro.
+ *
+ * Al cliente se le exige además aceptar la política de privacidad cuando pone
+ * un número nuevo o deja los avisos encendidos. Apagarlos o quitar el número
+ * no pide nada, y quitarlo borra la aceptación.
  */
-export async function saveMyWhatsApp(input: z.infer<typeof mySchema>) {
+export async function saveMyWhatsApp(input: z.input<typeof mySchema>) {
   const session = await getRequiredSession();
   const parsed = mySchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -67,13 +83,58 @@ export async function saveMyWhatsApp(input: z.infer<typeof mySchema>) {
   if (d.enabled && !phone) return { error: "Escribe tu número de WhatsApp para activarlo." };
   if (d.enabled && d.events.length === 0) return { error: "Elige al menos un tipo de aviso." };
 
+  const current = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { whatsappPhone: true, whatsappConsentVersion: true },
+  });
+  const accepted = consentAccepted(current?.whatsappConsentVersion);
+  const needsConsent = phone !== null && (d.enabled || phone !== current?.whatsappPhone);
+  if (consentRequired(session.user.role) && needsConsent && !accepted && !d.acceptPolicy) {
+    return { error: CONSENT_ERROR };
+  }
+
+  const consent = !phone
+    ? { whatsappConsentAt: null, whatsappConsentVersion: null }
+    : GENIA_POLICY.published && d.acceptPolicy && !accepted
+      ? consentNow()
+      : {};
+
   await prisma.user.update({
     where: { id: session.user.id },
-    data: { whatsappPhone: phone, whatsappEnabled: d.enabled, whatsappEvents: d.events },
+    data: { whatsappPhone: phone, whatsappEnabled: d.enabled, whatsappEvents: d.events, ...consent },
   });
 
-  revalidatePath("/integraciones");
-  return { success: true, phone };
+  // El banner de GENIA vive en el layout: hay que refrescarlo entero
+  revalidatePath("/", "layout");
+  return { success: true, phone, consentAccepted: Boolean(phone) && (accepted || "whatsappConsentAt" in consent) };
+}
+
+const geniaSchema = mySchema.pick({ dial: true, number: true, acceptPolicy: true });
+
+/**
+ * El registro al que lleva el banner: número y aceptación, sin tocar los avisos
+ * (esos se eligen aparte, en Mis integraciones).
+ */
+export async function registerGeniaWhatsApp(input: z.input<typeof geniaSchema>) {
+  const session = await getRequiredSession();
+  if (!consentRequired(session.user.role)) return { error: "Este registro no está disponible para tu cuenta." };
+
+  const parsed = geniaSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  if (!d.number.trim()) return { error: "Escribe tu número de WhatsApp." };
+  const r = normalizePhone(d.number, d.dial);
+  if (!r.ok) return { error: r.error };
+  if (!d.acceptPolicy) return { error: CONSENT_ERROR };
+
+  await prisma.user.update({
+    where: { id: session.user.id },
+    data: { whatsappPhone: r.e164, ...consentNow() },
+  });
+
+  revalidatePath("/", "layout");
+  return { success: true, phone: r.e164 };
 }
 
 function sampleMerge(name: string | null | undefined, detalle: string) {

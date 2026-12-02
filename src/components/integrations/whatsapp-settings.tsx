@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Loader2, Send } from "lucide-react";
 import { WhatsAppIcon, WHATSAPP_GREEN } from "@/components/ui/whatsapp-icon";
 import { saveMyWhatsApp, sendMyWhatsAppTest, type MyWhatsApp } from "@/actions/whatsapp.actions";
+import { ConsentCheckbox } from "@/components/integrations/consent-checkbox";
 import { callAction } from "@/lib/run-action";
 import { COUNTRIES, splitPhone } from "@/lib/crm/phone";
 import { NOTIFICATION_CATEGORIES } from "@/lib/notification-categories";
@@ -53,6 +54,8 @@ export function WhatsAppSettings({
     initial.events.length > 0 ? initial.events : NOTIFICATION_CATEGORIES.map((c) => c.key),
   );
   const [savedPhone, setSavedPhone] = useState(initial.phone);
+  const [accepted, setAccepted] = useState(initial.consentAccepted);
+  const [acceptPolicy, setAcceptPolicy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isTesting, startTest] = useTransition();
@@ -64,12 +67,14 @@ export function WhatsAppSettings({
   function save() {
     setNotice(null);
     startTransition(async () => {
-      const res = await callAction(() => saveMyWhatsApp({ dial, number, enabled, events }));
+      const res = await callAction(() => saveMyWhatsApp({ dial, number, enabled, events, acceptPolicy }));
       if ("error" in res && res.error) {
         setNotice({ kind: "error", text: res.error });
         return;
       }
       setSavedPhone(res.phone ?? null);
+      setAccepted(res.consentAccepted ?? false);
+      setAcceptPolicy(false);
       setNotice({ kind: "ok", text: enabled ? "Guardado. Recibirás tus avisos por WhatsApp." : "Guardado. WhatsApp queda desactivado." });
     });
   }
@@ -225,6 +230,8 @@ export function WhatsAppSettings({
           tickets), no todo lo que ves en la campana.
         </p>
       </fieldset>
+
+      {initial.consentRequired && !accepted && <ConsentCheckbox checked={acceptPolicy} onChange={setAcceptPolicy} />}
 
       {notice && (
         <p role={notice.kind === "error" ? "alert" : "status"} style={{ margin: "0 0 0.75rem", fontSize: "0.8125rem", color: notice.kind === "error" ? "#dc2626" : "var(--tone-green-fg)" }}>

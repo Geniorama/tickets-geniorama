@@ -27,6 +27,10 @@ export const authConfig = {
       // tiene cuenta. Lo que la protege es la llave larga de su dirección.
       if (nextUrl.pathname.startsWith("/pagar/")) return true;
 
+      // La política de privacidad se lee sin cuenta. Mientras sea borrador, la
+      // propia página se la niega a quien no sea administrador.
+      if (nextUrl.pathname === "/privacidad") return true;
+
       // El widget del asistente en otros sitios: el script y el chat del
       // iframe no tienen sesión (la cookie no llega a un iframe de terceros);
       // se identifican con su propio token. /embed/conectar sí pide sesión.
