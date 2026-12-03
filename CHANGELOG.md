@@ -14,6 +14,19 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.154.0] — 2026-12-03
+
+### Archivos adjuntos en el chat
+- En todos los chats se pueden adjuntar archivos con el botón del clip, arrastrándolos a la conversación o pegando una captura. Pueden ir con texto o solos.
+- Las imágenes se ven en miniatura; lo demás, como enlace con su nombre.
+- El equipo puede adjuntar imágenes, video, PDF, Word, Excel, PowerPoint y comprimidos; los clientes, imágenes y comprimidos.
+- Hasta 10 archivos y 100 MB por mensaje (10 MB cada uno; el video, hasta 100 MB). Mientras suben se puede seguir escribiendo.
+- Al borrar un mensaje, o un canal propio, sus archivos se eliminan también del almacenamiento.
+- Migración aditiva (`team_message_attachments`).
+
+### Emojis en el chat
+- Botón de emojis junto al clip: se insertan donde está el cursor y el panel sigue abierto para poner varios. Se cierra con Esc o al hacer clic fuera.
+
 ## [1.153.0] — 2026-12-02
 
 ### Chat del equipo

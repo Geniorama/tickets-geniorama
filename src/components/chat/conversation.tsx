@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { Activity, Eye, Loader2, Pencil, SendHorizontal, Trash2, Users } from "lucide-react";
+import { Activity, Eye, Loader2, Paperclip, Pencil, SendHorizontal, Trash2, Users } from "lucide-react";
 import { deleteChatMessage, editChatMessage, markChatRead, sendChatMessage } from "@/actions/chat.actions";
+import { CommentAttachmentsDisplay } from "@/components/ui/comment-attachments-input";
 import { CommentBody } from "@/components/ui/comment-body";
 import { MentionTextarea } from "@/components/ui/mention-textarea";
 import { useChat } from "@/providers/chat-provider";
+import { EmojiPicker } from "./emoji-picker";
+import { PendingFiles, UploadingNotice } from "./pending-files";
 import { StatusSettings } from "./status-settings";
-import { callAction, fireAction } from "@/lib/run-action";
+import { callAction, fireAction, notifyActionError } from "@/lib/run-action";
+import { chatFileRule, pickChatFiles } from "@/lib/chat/files";
+import { uploadChatMessage } from "@/lib/chat/upload";
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatPerson, type ChatStatusFeed } from "@/lib/chat/types";
 import type { RefSuggestion } from "@/lib/refs";
 
@@ -75,6 +80,18 @@ export function Conversation({
   const [loadError, setLoadError] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [isDragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  /** Para avisar por otro lado si una subida falla cuando ya se cambió de chat. */
+  const openChannel = useRef<string | null>(channel);
+  useEffect(() => {
+    openChannel.current = channel;
+    return () => {
+      openChannel.current = null;
+    };
+  }, [channel]);
   const [isLoadingOlder, startOlder] = useTransition();
 
   const clientNames = new Intl.ListFormat("es").format(people.filter((p) => p.isClient).map((p) => p.name));
@@ -181,22 +198,77 @@ export function Conversation({
     e.preventDefault();
     const field = e.currentTarget.elements.namedItem("body") as HTMLTextAreaElement;
     const body = field.value.trim();
-    if (!body) return;
-    // Se vacía al momento para seguir escribiendo; si falla, el texto vuelve
+    const sending = files;
+    if (!body && sending.length === 0) return;
+    // Se vacía al momento para seguir escribiendo; si falla, todo vuelve
     field.value = "";
+    setFiles([]);
     setSendError(null);
-    const res = await callAction(() => sendChatMessage(channel, body));
-    if (res.message) {
+    setUploading((n) => n + sending.length);
+    const res = sending.length
+      ? await uploadChatMessage(channel, body, sending)
+      : await callAction(() => sendChatMessage(channel, body));
+    setUploading((n) => n - sending.length);
+    const sent = res.message;
+    if (sent) {
+      if (openChannel.current !== channel) return;
       atBottom.current = true;
-      setMessages((current) => merge(current ?? [], [res.message]));
+      setMessages((current) => merge(current ?? [], [sent]));
     } else {
-      setSendError(res.error ?? "No se pudo enviar el mensaje.");
+      const error = res.error ?? "No se pudo enviar el mensaje.";
+      if (openChannel.current !== channel) return notifyActionError(error);
+      setSendError(error);
+      setFiles((current) => [...sending, ...current]);
       if (!field.value) field.value = body;
     }
   }
 
+  function addFiles(picked: File[]) {
+    const next = pickChatFiles(files, picked, isClient);
+    setFiles(next.files);
+    setSendError(next.errors.length ? next.errors.join("\n") : null);
+  }
+
+  const composer = () => form.current?.elements.namedItem("body") as HTMLTextAreaElement | undefined;
+
+  /** Donde estaba el cursor, o en lugar de lo seleccionado. */
+  function insertEmoji(emoji: string) {
+    const field = composer();
+    if (!field) return;
+    const { selectionStart: start, selectionEnd: end } = field;
+    if (field.value.length - (end - start) + emoji.length > MAX_MESSAGE_LENGTH) return;
+    field.setRangeText(emoji, start, end, "end");
+  }
+
+  const carriesFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+
   return (
-    <section aria-label={`Chat ${title}`} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <section
+      aria-label={`Chat ${title}`}
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      onDragOver={(e) => {
+        if (!carriesFiles(e)) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!carriesFiles(e)) return;
+        e.preventDefault();
+        setDragging(false);
+        addFiles(Array.from(e.dataTransfer.files));
+      }}
+    >
+      {isDragging && (
+        <div
+          className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl text-sm font-semibold"
+          style={{ border: "2px dashed #fd1384", backgroundColor: "var(--app-card-bg)", color: "var(--app-body-text)", opacity: 0.92 }}
+        >
+          Suelta los archivos para adjuntarlos
+        </div>
+      )}
       <header
         className="relative z-10 flex items-center justify-between gap-3 px-4 py-3.5 shadow-sm"
         style={{ borderBottom: "1px solid var(--chat-divider)", backgroundColor: "var(--app-card-bg)" }}
@@ -292,8 +364,44 @@ export function Conversation({
       </div>
 
       <div className="px-3 pb-2 pt-3" style={{ borderTop: "1px solid var(--chat-divider)" }}>
-        {sendError && <p role="alert" className="mb-1.5 text-xs" style={{ color: "#dc2626" }}>{sendError}</p>}
-        <form ref={form} onSubmit={submit} className="flex items-end gap-2">
+        {sendError && <p role="alert" className="mb-1.5 whitespace-pre-line text-xs" style={{ color: "#dc2626" }}>{sendError}</p>}
+        <UploadingNotice count={uploading} />
+        <PendingFiles files={files} onRemove={(i) => setFiles((current) => current.filter((_, idx) => idx !== i))} />
+        <form
+          ref={form}
+          onSubmit={submit}
+          onPaste={(e) => {
+            // Pegar una captura la adjunta; si además hay texto, se pega como siempre
+            const pasted = Array.from(e.clipboardData.files);
+            if (pasted.length === 0 || e.clipboardData.getData("text/plain")) return;
+            e.preventDefault();
+            addFiles(pasted);
+          }}
+          className="relative flex items-end gap-2"
+        >
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            accept={chatFileRule(isClient).accept}
+            onChange={(e) => {
+              addFiles(Array.from(e.target.files ?? []));
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            data-compact
+            onClick={() => fileInput.current?.click()}
+            aria-label="Adjuntar archivos"
+            title={`Adjuntar archivos: ${chatFileRule(isClient).description}`}
+            className="mb-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+            style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
+          >
+            <Paperclip className="h-4 w-4" />
+          </button>
+          <EmojiPicker onPick={insertEmoji} onDismiss={() => composer()?.focus()} />
           <div className="min-w-0 flex-1">
             <MentionTextarea
               users={people.filter((p) => p.id !== userId)}
@@ -413,7 +521,8 @@ function Message({
             <p className="italic" style={{ color: "var(--app-text-muted)" }}>Mensaje borrado</p>
           ) : draft === null ? (
             <>
-              <CommentBody body={message.body} />
+              {message.body && <CommentBody body={message.body} />}
+              <CommentAttachmentsDisplay attachments={message.attachments} />
               {message.editedAt && <span className="text-[0.6875rem]" style={{ color: "var(--app-text-muted)" }}>(editado)</span>}
             </>
           ) : (

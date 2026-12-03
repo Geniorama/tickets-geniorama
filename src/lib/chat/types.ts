@@ -21,6 +21,11 @@ export type ChannelKind = "general" | "custom" | "client" | "project";
 
 export const MAX_MESSAGE_LENGTH = 4000;
 export const MESSAGE_PAGE_SIZE = 50;
+export const MAX_MESSAGE_FILES = 10;
+/** Lo que suman los archivos de un mensaje: es lo que admite una sola petición. */
+export const MAX_MESSAGE_FILES_BYTES = 100 * 1024 * 1024;
+/** Cabecera que exige la subida: otra web no puede ponerla sin permiso CORS. */
+export const CHAT_UPLOAD_HEADER = "x-chat-upload";
 
 export type ChatMessage = {
   id: string;
@@ -29,12 +34,15 @@ export type ChatMessage = {
   authorName: string;
   fromClient: boolean;
   body: string;
+  attachments: ChatAttachment[];
   createdAt: string;
   editedAt: string | null;
   deleted: boolean;
   /** Anuncio automático: no se edita ni se borra. */
   system: boolean;
 };
+
+export type ChatAttachment = { type: "file"; url: string; name: string };
 
 export type ChatStatusFeed = { taskStatus: boolean; ticketStatus: boolean };
 

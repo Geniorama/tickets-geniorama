@@ -2001,9 +2001,28 @@ model TeamMessage {
   channel TeamChannel? @relation(fields: [channelId], references: [id], onDelete: Cascade)
   author  User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
+  attachments TeamMessageAttachment[]
+
   @@index([projectId, createdAt])
   @@index([channelId, createdAt])
   @@map("team_messages")
+}
+
+/// Archivo subido con un mensaje del chat. Al borrar el mensaje se borra
+/// también de R2.
+model TeamMessageAttachment {
+  id          String   @id @default(cuid())
+  messageId   String   @map("message_id")
+  url         String
+  name        String
+  storagePath String   @map("storage_path")
+  position    Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  message TeamMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("team_message_attachments")
 }
 
 /// Canal creado por un administrador. Dos clases, por el prefijo del id:

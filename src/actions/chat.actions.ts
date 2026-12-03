@@ -5,84 +5,25 @@ import { prisma } from "@/lib/prisma";
 import {
   canAccessChannel,
   canConfigureChannel,
-  channelPeople,
   currentChatActor,
   eligibleClients,
   visibleSince,
-  type ChatActor,
 } from "@/lib/chat/access";
 import { publishChat } from "@/lib/chat/bus";
-import { channelColumns, channelOf, messageSelect, toChatMessage } from "@/lib/chat/queries";
+import { notifyChatMentions } from "@/lib/chat/mentions";
+import { channelOf, messageSelect, toChatMessage } from "@/lib/chat/queries";
+import { EMPTY_MESSAGE, NO_ACCESS, postChatMessage, removeChatFiles, textSchema } from "@/lib/chat/send";
 import {
   CLIENT_CHANNEL_PREFIX,
   CUSTOM_CHANNEL_PREFIX,
   GENERAL_CHANNEL,
-  isClientChannel,
   isCustomChannel,
   MAX_CHANNEL_NAME_LENGTH,
-  MAX_MESSAGE_LENGTH,
 } from "@/lib/chat/types";
 import { extractMentionIds } from "@/lib/comments";
-import { notifyMany } from "@/lib/notify";
-
-const NO_ACCESS = "No tienes acceso a este chat.";
-
-const bodySchema = z
-  .string()
-  .trim()
-  .min(1, "Escribe un mensaje.")
-  .max(MAX_MESSAGE_LENGTH, `El mensaje no puede pasar de ${MAX_MESSAGE_LENGTH} caracteres.`);
-
-async function channelDescription(channel: string) {
-  if (channel === GENERAL_CHANNEL) return "En el chat general";
-  const query = { where: { id: channel }, select: { name: true } };
-  if (isCustomChannel(channel)) return `En el canal "${(await prisma.teamChannel.findUnique(query))?.name}"`;
-  if (isClientChannel(channel)) return `En el chat con el cliente de "${(await prisma.teamChannel.findUnique(query))?.name}"`;
-  return `En el chat del proyecto "${(await prisma.project.findUnique(query))?.name}"`;
-}
-
-/**
- * Campana y push para los mencionados que están en el canal. Sin correo ni
- * Google Chat: el tipo `chat_mention` tampoco dispara WhatsApp, y lo que se
- * habla en un proyecto privado no debe salir de él.
- */
-async function notifyChatMentions(actor: ChatActor, channel: string, ids: string[]) {
-  const mentioned = ids.filter((id) => id !== actor.id);
-  if (mentioned.length === 0) return;
-
-  const inChannel = new Set((await channelPeople(channel)).map((p) => p.id));
-  const recipients = mentioned.filter((id) => inChannel.has(id));
-  if (recipients.length === 0) return;
-
-  await notifyMany(
-    recipients,
-    "chat_mention",
-    `${actor.name} te mencionó en el chat`,
-    await channelDescription(channel),
-    `/chat?c=${encodeURIComponent(channel)}`,
-    true,
-  );
-}
 
 export async function sendChatMessage(channel: string, body: string) {
-  const actor = await currentChatActor();
-  if (!actor || !(await canAccessChannel(actor, channel))) return { error: NO_ACCESS };
-
-  const parsed = bodySchema.safeParse(body);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-
-  const row = await prisma.teamMessage.create({
-    data: { ...channelColumns(channel), authorId: actor.id, body: parsed.data },
-    select: messageSelect,
-  });
-  const message = toChatMessage(row);
-  publishChat({ type: "message", message });
-  // El mensaje ya salió: un fallo al avisar no debe hacer que parezca que no
-  await notifyChatMentions(actor, channel, extractMentionIds(parsed.data)).catch((err) =>
-    console.error("[chat] no se pudo avisar de una mención", err),
-  );
-
-  return { message };
+  return postChatMessage(channel, body);
 }
 
 /** El mensaje, si quien pide el cambio es su autor y sigue en el canal. */
@@ -103,8 +44,10 @@ export async function editChatMessage(messageId: string, body: string) {
   const own = await findOwnMessage(messageId);
   if (!own) return { error: "No puedes editar este mensaje." };
 
-  const parsed = bodySchema.safeParse(body);
+  const parsed = textSchema.safeParse(body);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  // Con archivos, el texto se puede quitar del todo
+  if (!parsed.data && own.row.attachments.length === 0) return { error: EMPTY_MESSAGE };
 
   const row = await prisma.teamMessage.update({
     where: { id: messageId },
@@ -126,12 +69,14 @@ export async function deleteChatMessage(messageId: string) {
   const own = await findOwnMessage(messageId);
   if (!own) return { error: "No puedes borrar este mensaje." };
 
-  // Queda el hueco en la conversación, pero el texto se borra de verdad
+  // Queda el hueco en la conversación, pero el texto y los archivos se borran de verdad
+  const files = await prisma.teamMessageAttachment.findMany({ where: { messageId }, select: { storagePath: true } });
   const row = await prisma.teamMessage.update({
     where: { id: messageId },
-    data: { body: "", deletedAt: new Date() },
+    data: { body: "", deletedAt: new Date(), attachments: { deleteMany: {} } },
     select: messageSelect,
   });
+  await removeChatFiles(files.map((f) => f.storagePath));
   const message = toChatMessage(row);
   publishChat({ type: "update", message });
   return { message };
@@ -269,11 +214,16 @@ export async function updateChatChannel(id: string, input: ChannelInput) {
 
 export async function deleteChatChannel(id: string) {
   if (!(await currentChatAdmin())) return { error: NOT_ADMIN };
+  const files = await prisma.teamMessageAttachment.findMany({
+    where: { message: { channelId: id } },
+    select: { storagePath: true },
+  });
   // Los mensajes y los miembros se van con el canal
   await prisma.$transaction([
     prisma.teamChatRead.deleteMany({ where: { channel: id } }),
     prisma.teamChannel.deleteMany({ where: { id } }),
   ]);
+  await removeChatFiles(files.map((f) => f.storagePath));
   publishChat({ type: "channels" });
   return { success: true };
 }

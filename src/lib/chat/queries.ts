@@ -33,6 +33,7 @@ export const messageSelect = {
   deletedAt: true,
   isSystem: true,
   author: { select: { name: true, role: true } },
+  attachments: { select: { url: true, name: true }, orderBy: { position: "asc" } },
 } as const;
 
 type Row = {
@@ -46,6 +47,7 @@ type Row = {
   deletedAt: Date | null;
   isSystem: boolean;
   author: { name: string; role: string };
+  attachments: { url: string; name: string }[];
 };
 
 export function toChatMessage(row: Row): ChatMessage {
@@ -56,6 +58,7 @@ export function toChatMessage(row: Row): ChatMessage {
     authorName: row.author.name,
     fromClient: row.author.role === "CLIENTE",
     body: row.deletedAt ? "" : row.body,
+    attachments: row.deletedAt ? [] : row.attachments.map((a) => ({ type: "file" as const, url: a.url, name: a.name })),
     createdAt: row.createdAt.toISOString(),
     editedAt: row.editedAt?.toISOString() ?? null,
     deleted: Boolean(row.deletedAt),

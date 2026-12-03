@@ -194,6 +194,19 @@ export async function uploadAvatar(
   return { storagePath, fileUrl };
 }
 
+export async function uploadChatFile(
+  file: File,
+  channel: string
+): Promise<{ storagePath: string; fileUrl: string }> {
+  const ext = file.name.split(".").pop();
+  const storagePath = `chat/${channel}/${crypto.randomUUID()}.${ext}`;
+
+  await putObject(storagePath, file);
+  const fileUrl = await getFileUrl(storagePath);
+
+  return { storagePath, fileUrl };
+}
+
 /** Captura de pantalla que acompaña a un feedback (AG·P-1). */
 export async function uploadFeedbackScreenshot(
   file: File,
