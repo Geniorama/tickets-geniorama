@@ -8,7 +8,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { sortChannels } from "@/lib/chat/sort";
-import type { ChatChannel, ChatEvent } from "@/lib/chat/types";
+import { hushChat, prepareChatSound, ringChat } from "@/lib/chat/sound";
+import { pendingIn, type ChatChannel, type ChatEvent, type ChatMessage } from "@/lib/chat/types";
 
 type ChatContextValue = {
   userId: string;
@@ -20,6 +21,8 @@ type ChatContextValue = {
   subscribe: (listener: (event: ChatEvent) => void) => () => void;
   /** El canal que se está mirando: lo que llega ahí no cuenta como no leído. */
   setActiveChannel: (channel: string | null) => void;
+  /** El hilo abierto, por lo mismo. */
+  setActiveThread: (rootId: string | null) => void;
   clearUnread: (channel: string) => void;
 };
 
@@ -44,6 +47,7 @@ export function ChatProvider({
   const [syncVersion, setSyncVersion] = useState(0);
   const listeners = useRef(new Set<(event: ChatEvent) => void>());
   const activeChannel = useRef<string | null>(null);
+  const activeThread = useRef<string | null>(null);
   const channelsRef = useRef<ChatChannel[] | null>(null);
   useEffect(() => {
     channelsRef.current = channels;
@@ -55,11 +59,16 @@ export function ChatProvider({
       const res = await fetch(`/api/chat/channels${include ? `?include=${encodeURIComponent(include)}` : ""}`);
       if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return;
       const data = (await res.json()) as { channels: ChatChannel[] };
-      setChannels(data.channels.map((c) => (isWatching(c.channel, activeChannel.current) ? { ...c, unread: 0 } : c)));
+      const next = data.channels.map((c) => (isWatching(c.channel, activeChannel.current) ? { ...c, unread: 0 } : c));
+      channelsRef.current = next;
+      setChannels(next);
+      return next;
     } catch {
       // Sin red: se reintenta con la próxima reconexión
     }
   }, []);
+
+  useEffect(() => (enabled ? prepareChatSound() : undefined), [enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -68,18 +77,39 @@ export function ChatProvider({
     let delay = 2000;
     let stopped = false;
 
+    /**
+     * Una respuesta suena si deja algo pendiente: quién participa en el hilo lo
+     * sabe el servidor, así que se compara antes y después de volver a pedirlo.
+     */
+    async function handleReply(message: ChatMessage) {
+      const waiting = () => channelsRef.current?.find((c) => c.channel === message.channel)?.threadUnread ?? 0;
+      const before = waiting();
+      const watching = isWatching(message.parentId!, activeThread.current);
+      if (watching) hushChat();
+      await loadChannels();
+      if (!watching && waiting() > before) ringChat();
+    }
+
     function handle(event: ChatEvent) {
-      if (event.type === "channels") {
+      if (event.type === "channels" || event.type === "thread-read") {
         void loadChannels();
       } else if (event.type === "read") {
         setChannels((list) => list?.map((c) => (c.channel === event.channel ? { ...c, unread: 0 } : c)) ?? list);
       } else if (event.type === "message") {
         const { message } = event;
+        const others = message.authorId !== userId;
+        const watching = isWatching(message.channel, activeChannel.current);
+        if (message.parentId) {
+          if (others) void handleReply(message);
+        } else if (others && !message.system) {
+          if (watching) hushChat();
+          else ringChat();
+        }
         if (!channelsRef.current?.some((c) => c.channel === message.channel)) {
           void loadChannels();
         } else {
-          // Las respuestas de un hilo no suman al contador del canal
-          const counts = !message.parentId && message.authorId !== userId && !isWatching(message.channel, activeChannel.current);
+          // Las respuestas de un hilo se cuentan aparte (threadUnread)
+          const counts = !message.parentId && others && !watching;
           setChannels((list) =>
             list
               ? sortChannels(
@@ -143,6 +173,10 @@ export function ChatProvider({
     [loadChannels],
   );
 
+  const setActiveThread = useCallback((rootId: string | null) => {
+    activeThread.current = rootId;
+  }, []);
+
   const clearUnread = useCallback((channel: string) => {
     setChannels((list) => list?.map((c) => (c.channel === channel ? { ...c, unread: 0 } : c)) ?? list);
   }, []);
@@ -151,14 +185,15 @@ export function ChatProvider({
     () => ({
       userId,
       channels,
-      totalUnread: channels?.reduce((sum, c) => sum + c.unread, 0) ?? 0,
+      totalUnread: channels?.reduce((sum, c) => sum + pendingIn(c), 0) ?? 0,
       connected,
       syncVersion,
       subscribe,
       setActiveChannel,
+      setActiveThread,
       clearUnread,
     }),
-    [userId, channels, connected, syncVersion, subscribe, setActiveChannel, clearUnread],
+    [userId, channels, connected, syncVersion, subscribe, setActiveChannel, setActiveThread, clearUnread],
   );
 
   return <ChatContext.Provider value={enabled ? value : null}>{children}</ChatContext.Provider>;

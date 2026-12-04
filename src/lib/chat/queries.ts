@@ -9,7 +9,6 @@ import {
   GENERAL_CHANNEL,
   isStoredChannel,
   MESSAGE_PAGE_SIZE,
-  isDirectChannel,
   threadReadKey,
   type ChannelKind,
   type ChatChannel,
@@ -84,21 +83,41 @@ export function toChatMessage(row: Row): ChatMessage {
   };
 }
 
-/** Los mensajes que abren hilo con respuestas que `userId` no ha visto, de los suyos. */
-async function withNewReplies(channel: string, userId: string, rows: Row[]) {
-  const mine = rows.filter(
-    (m) => m.replies.length > 0 && (isDirectChannel(channel) || m.authorId === userId || m.replies.some((r) => r.authorId === userId)),
-  );
-  const reads = mine.length
-    ? await prisma.teamChatRead.findMany({ where: { userId, channel: { in: mine.map((m) => threadReadKey(m.id)) } } })
-    : [];
-  const readAt = new Map(reads.map((r) => [r.channel, r.lastReadAt]));
-  const fresh = new Set(
-    mine
-      .filter((m) => m.replies.some((r) => r.authorId !== userId && r.createdAt > (readAt.get(threadReadKey(m.id)) ?? new Date(0))))
-      .map((m) => m.id),
-  );
-  return rows.map((row) => ({ ...toChatMessage(row), newReplies: fresh.has(row.id) }));
+/**
+ * Las respuestas sin leer de los hilos en los que alguien participa: los que
+ * abrió, aquellos donde ha respondido o le han mencionado, y todos los de sus
+ * directos.
+ */
+function pendingThreads(userId: string, isClient: boolean) {
+  const mention = `](${userId})`;
+  return prisma.$queryRaw<{ channel: string; root: string; unread: number }[]>`
+    SELECT COALESCE(m.channel_id, m.project_id, ${GENERAL_CHANNEL}) AS channel, m.parent_id AS root, COUNT(*)::int AS unread
+    FROM team_messages m
+    JOIN team_messages p ON p.id = m.parent_id
+    LEFT JOIN team_chat_reads r ON r.user_id = ${userId} AND r.channel = ${threadReadKey("")} || m.parent_id
+    LEFT JOIN team_channel_members cm ON cm.channel_id = m.channel_id AND cm.user_id = ${userId}
+    WHERE m.author_id <> ${userId}
+      AND (NOT ${isClient} OR p.created_at >= cm.joined_at)
+      AND m.deleted_at IS NULL
+      AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)
+      AND (
+        (starts_with(m.channel_id, ${DIRECT_CHANNEL_PREFIX}) AND cm.user_id IS NOT NULL)
+        OR p.author_id = ${userId}
+        OR strpos(p.body, ${mention}) > 0
+        OR EXISTS (
+          SELECT 1 FROM team_messages x
+          WHERE x.parent_id = m.parent_id AND x.deleted_at IS NULL
+            AND (x.author_id = ${userId} OR strpos(x.body, ${mention}) > 0)
+        )
+      )
+    GROUP BY 1, 2
+  `;
+}
+
+function sumByChannel(threads: { channel: string; unread: number }[]) {
+  const total = new Map<string, number>();
+  for (const t of threads) total.set(t.channel, (total.get(t.channel) ?? 0) + t.unread);
+  return total;
 }
 
 /**
@@ -106,7 +125,7 @@ async function withNewReplies(channel: string, userId: string, rows: Row[]) {
  * `before` es el id del más antiguo que ya se tiene; `since`, desde cuándo puede
  * ver quien pregunta.
  */
-export async function listMessages(channel: string, userId: string, before?: string, since?: Date) {
+export async function listMessages(channel: string, actor: ChatActor, before?: string, since?: Date) {
   const rows = await prisma.teamMessage.findMany({
     where: { ...channelColumns(channel), parentId: null, ...(since ? { createdAt: { gte: since } } : {}) },
     select: messageSelect,
@@ -115,7 +134,9 @@ export async function listMessages(channel: string, userId: string, before?: str
     ...(before ? { cursor: { id: before }, skip: 1 } : {}),
   });
   const hasMore = rows.length > MESSAGE_PAGE_SIZE;
-  return { messages: await withNewReplies(channel, userId, rows.slice(0, MESSAGE_PAGE_SIZE).reverse()), hasMore };
+  const fresh = new Set((await pendingThreads(actor.id, !isStaff(actor.role))).map((t) => t.root));
+  const messages = rows.slice(0, MESSAGE_PAGE_SIZE).reverse().map((row) => ({ ...toChatMessage(row), newReplies: fresh.has(row.id) }));
+  return { messages, hasMore };
 }
 
 /** El mensaje que abre un hilo, si quien pregunta puede verlo. */
@@ -170,8 +191,9 @@ async function unreadByChannel(userId: string, isClient: boolean): Promise<Map<s
 export async function listChannels(actor: ChatActor, include?: string): Promise<ChatChannel[]> {
   if (!isStaff(actor.role)) return listClientChannels(actor.id);
   const hasProjects = await canOpenModule(actor, "PROYECTOS");
-  const [unread, last, direct, custom, withClient, projects] = await Promise.all([
+  const [unread, threads, last, direct, custom, withClient, projects] = await Promise.all([
     unreadByChannel(actor.id, false),
+    pendingThreads(actor.id, false).then(sumByChannel),
     prisma.teamMessage.groupBy({ by: ["projectId", "channelId"], _max: { createdAt: true } }),
     prisma.teamChannel.findMany({
       where: { id: { startsWith: DIRECT_CHANNEL_PREFIX }, members: { some: { userId: actor.id } } },
@@ -205,10 +227,11 @@ export async function listChannels(actor: ChatActor, include?: string): Promise<
     isPrivate,
     lastMessageAt: lastAt.get(channel) ?? null,
     unread: unread.get(channel) ?? 0,
+    threadUnread: threads.get(channel) ?? 0,
   });
 
   const projectChannels = projects
-    .filter((p) => p.isActive || p.isDraft || unread.has(p.id) || p.id === include)
+    .filter((p) => p.isActive || p.isDraft || unread.has(p.id) || threads.has(p.id) || p.id === include)
     .map((p) => toChannel("project", p.id, p.name, p.isPrivate));
 
   return sortChannels([
@@ -226,8 +249,9 @@ export async function listChannels(actor: ChatActor, include?: string): Promise<
 async function listClientChannels(userId: string): Promise<ChatChannel[]> {
   const mine = await clientMemberships(userId);
   if (mine.length === 0) return [];
-  const [unread, last] = await Promise.all([
+  const [unread, threads, last] = await Promise.all([
     unreadByChannel(userId, true),
+    pendingThreads(userId, true).then(sumByChannel),
     prisma.teamMessage.groupBy({
       by: ["channelId"],
       where: { channelId: { in: mine.map((m) => m.channelId) } },
@@ -247,6 +271,7 @@ async function listClientChannels(userId: string): Promise<ChatChannel[]> {
         isPrivate: false,
         lastMessageAt: at && at >= m.joinedAt ? at.toISOString() : null,
         unread: unread.get(m.channelId) ?? 0,
+        threadUnread: threads.get(m.channelId) ?? 0,
       };
     }),
   );

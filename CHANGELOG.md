@@ -14,6 +14,16 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.158.0] — 2026-12-04
+
+### Mensajes pendientes y sonido en el chat
+- El número del menú «Chat» y el de cada canal incluyen ahora las respuestas sin leer de los hilos en los que participas o te han mencionado.
+- En el móvil, el botón del menú muestra cuántos mensajes hay pendientes.
+- Suena un aviso al llegar un mensaje de otra persona en cualquiera de tus chats, o una respuesta en uno de tus hilos, salvo que lo estés mirando. Con varias pestañas suena una sola. Los avisos de cambios de estado no suenan.
+- Cada chat tiene un botón para silenciarlo en ese navegador.
+- El navegador solo deja sonar después de haber hecho clic o pulsado una tecla en la página.
+- Las notificaciones push del chat vuelven a sonar aunque reemplacen a la anterior; con la app en primer plano llegan en silencio.
+
 ## [1.157.0] — 2026-12-04
 
 ### Reacciones en el chat

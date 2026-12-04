@@ -77,7 +77,12 @@ export type ChatChannel = {
   isPrivate: boolean;
   lastMessageAt: string | null;
   unread: number;
+  /** Respuestas sin leer en hilos en los que participa. */
+  threadUnread: number;
 };
+
+/** Todo lo que tiene pendiente en un canal. */
+export const pendingIn = (c: ChatChannel) => c.unread + c.threadUnread;
 
 export type ChatPerson = { id: string; name: string; isClient?: boolean };
 
@@ -87,7 +92,9 @@ export type ChatEvent =
   /** Se creó, cambió o borró un canal: hay que volver a pedir la lista y el acceso. */
   | { type: "channels" }
   /** Alguien leyó un canal; solo le llega a sus propias pestañas. */
-  | { type: "read"; channel: string; userId: string };
+  | { type: "read"; channel: string; userId: string }
+  /** Alguien leyó un hilo; igual, solo para sus pestañas. */
+  | { type: "thread-read"; userId: string };
 
 /**
  * Lo que anuncia un canal mientras nadie lo cambie: el de un proyecto, sus

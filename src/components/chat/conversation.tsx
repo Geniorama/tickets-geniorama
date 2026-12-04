@@ -8,6 +8,7 @@ import { markChatRead } from "@/actions/chat.actions";
 import { useChat } from "@/providers/chat-provider";
 import { ChatPane } from "./chat-pane";
 import { Message, StatusNotice } from "./message";
+import { SoundToggle } from "./sound-toggle";
 import { StatusSettings } from "./status-settings";
 import { ThreadPanel } from "./thread-panel";
 import { fireAction } from "@/lib/run-action";
@@ -131,7 +132,7 @@ export function Conversation({
       subscribe((event) => {
         // Cambiaron los canales: se vuelve a pedir, por la gente que hay y por si ya no entro
         if (event.type === "channels") return setAttempt((n) => n + 1);
-        if (event.type === "read" || event.message.channel !== channel) return;
+        if (event.type === "read" || event.type === "thread-read" || event.message.channel !== channel) return;
         const { message } = event;
         if (message.parentId) {
           // Una respuesta ajena marca su hilo, si participo y no lo tengo abierto
@@ -139,7 +140,8 @@ export function Conversation({
           setMessages(
             (current) =>
               current?.map((m) =>
-                m.id === message.parentId && (isDirectChannel(channel) || m.authorId === userId || m.repliers.includes(userId))
+                m.id === message.parentId &&
+                (isDirectChannel(channel) || m.authorId === userId || m.repliers.includes(userId) || message.body.includes(`](${userId})`))
                   ? { ...m, newReplies: true }
                   : m,
               ) ?? current,
@@ -225,7 +227,8 @@ export function Conversation({
                 <Users className="h-4 w-4" /> {action.label}
               </button>
             )}
-            {statusFeed && <StatusSettings channel={channel} value={statusFeed} onChange={setStatusFeed} />}
+            <SoundToggle />
+          {statusFeed && <StatusSettings channel={channel} value={statusFeed} onChange={setStatusFeed} />}
           </div>
         </header>
 

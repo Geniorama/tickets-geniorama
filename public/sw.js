@@ -38,7 +38,21 @@ self.addEventListener("push", (event) => {
     data: { url: datos.url || "/dashboard" },
   };
 
-  event.waitUntil(self.registration.showNotification(titulo, opciones));
+  if (!opciones.tag.startsWith("chat_")) {
+    event.waitUntil(self.registration.showNotification(titulo, opciones));
+    return;
+  }
+
+  // Los del chat vuelven a sonar aunque reemplacen al anterior. Con la app
+  // delante no: ahí ya suena ella.
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((ventanas) => {
+        const delante = ventanas.some((ventana) => ventana.focused);
+        return self.registration.showNotification(titulo, { ...opciones, renotify: true, silent: delante });
+      }),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

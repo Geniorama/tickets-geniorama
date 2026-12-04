@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
             // Cambiaron los miembros: lo recordado sobre el acceso deja de valer
             access.clear();
             send(event);
-          } else if (event.type === "read") {
+          } else if (event.type === "read" || event.type === "thread-read") {
             if (event.userId === userId) send(event);
           } else {
             const since = await allowed(event.message.channel);

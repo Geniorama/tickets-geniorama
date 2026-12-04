@@ -172,6 +172,7 @@ export async function markThreadRead(channel: string, rootId: string) {
     create: { userId: actor.id, channel: key, lastReadAt },
     update: { lastReadAt },
   });
+  publishChat({ type: "thread-read", userId: actor.id });
   return { success: true };
 }
 

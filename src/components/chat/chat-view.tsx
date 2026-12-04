@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Hash, Lock, MessageSquarePlus, MessagesSquare, Plus, User, Users } from "lucide-react";
 import { useChat } from "@/providers/chat-provider";
-import { isClientChannel, isCustomChannel, isProjectChannel, type ChannelKind, type ChatChannel } from "@/lib/chat/types";
+import { isClientChannel, isCustomChannel, isProjectChannel, pendingIn, type ChannelKind, type ChatChannel } from "@/lib/chat/types";
 import { ChannelDialog } from "./channel-dialog";
 import { Conversation } from "./conversation";
 import { DirectDialog } from "./direct-dialog";
@@ -86,12 +86,12 @@ export function ChatView({
           style={{
             backgroundColor: active ? "var(--app-nav-hover-bg)" : "transparent",
             color: "var(--app-body-text)",
-            fontWeight: active || c.unread > 0 ? 600 : 400,
+            fontWeight: active || pendingIn(c) > 0 ? 600 : 400,
           }}
         >
           <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: active ? "#fd1384" : "var(--app-text-muted)" }} />
           <span className="min-w-0 flex-1 truncate" title={c.name}>{c.name}</span>
-          <UnreadBadge count={c.unread} />
+          <UnreadBadge count={pendingIn(c)} />
         </Link>
       </li>
     );
@@ -111,13 +111,13 @@ export function ChatView({
           className="min-w-0 flex-1 rounded-lg px-3 py-2 text-sm"
           style={{ border: "1px solid var(--app-border)", backgroundColor: "var(--app-content-bg)", color: "var(--app-body-text)" }}
         >
-          {(channels ?? [{ channel, name: channelName, unread: 0, kind: undefined }]).map((c) => (
+          {(channels ?? [{ channel, name: channelName, unread: 0, threadUnread: 0, kind: undefined }]).map((c) => (
             <option key={c.channel} value={c.channel}>
               {c.name}
               {/* En el selector no hay grupos: el nombre se repite con el chat interno */}
               {c.kind === "client" && !isClient ? " (con el cliente)" : ""}
               {c.kind === "direct" ? " (directo)" : ""}
-              {c.unread > 0 ? ` (${c.unread})` : ""}
+              {c.unread + c.threadUnread > 0 ? ` (${c.unread + c.threadUnread})` : ""}
             </option>
           ))}
         </select>

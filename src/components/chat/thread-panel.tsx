@@ -26,7 +26,11 @@ export function ThreadPanel({
   isClient: boolean;
   onClose: () => void;
 }) {
-  const { userId, syncVersion, subscribe } = useChat()!;
+  const { userId, syncVersion, subscribe, setActiveThread } = useChat()!;
+  useEffect(() => {
+    setActiveThread(rootId);
+    return () => setActiveThread(null);
+  }, [rootId, setActiveThread]);
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -76,7 +80,7 @@ export function ThreadPanel({
     () =>
       subscribe((event) => {
         if (event.type === "channels") return setAttempt((n) => n + 1);
-        if (event.type === "read") return;
+        if (event.type === "read" || event.type === "thread-read") return;
         const { message } = event;
         if (message.id !== rootId && message.parentId !== rootId) return;
         add(message);

@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
   // La gente del canal (para las menciones) y sus ajustes solo hacen falta en la
   // primera página. Los ajustes, únicamente para quien puede cambiarlos.
   const [page, people, statusFeed] = await Promise.all([
-    visibleSince(actor, channel).then((since) => listMessages(channel, actor.id, before, since)),
+    visibleSince(actor, channel).then((since) => listMessages(channel, actor, before, since)),
     before ? undefined : channelPeople(channel),
     before ? undefined : canConfigureChannel(actor, channel).then((ok) => (ok ? getStatusFeed(channel) : null)),
   ]);

@@ -8,6 +8,8 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { TourHelpButton } from "@/components/tour/tour-help-button";
+import { UnreadBadge } from "@/components/chat/unread-badge";
+import { useChat } from "@/providers/chat-provider";
 
 const roleLabels = {
   ADMINISTRADOR: "Administrador",
@@ -34,6 +36,8 @@ export function Topbar({
   unreadCount: number;
   onMenuClick?: () => void;
 }) {
+  // Con el menú cerrado, en el móvil esto es lo único que dice que hay mensajes
+  const chatUnread = useChat()?.totalUnread ?? 0;
   return (
     <header
       className="h-14 flex items-center justify-between px-4 lg:px-6"
@@ -44,14 +48,19 @@ export function Topbar({
     >
       {/* Botón hamburguesa — solo en móvil */}
       <button
-        className="lg:hidden p-2 rounded-lg transition-colors"
+        className="relative lg:hidden p-2 rounded-lg transition-colors"
         onClick={onMenuClick}
-        aria-label="Abrir menú"
+        aria-label={chatUnread > 0 ? `Abrir menú (${chatUnread} mensajes sin leer)` : "Abrir menú"}
         style={{ color: "var(--app-icon-color)" }}
         onMouseEnter={(e) => (e.currentTarget.style.color = "var(--app-body-text)")}
         onMouseLeave={(e) => (e.currentTarget.style.color = "var(--app-icon-color)")}
       >
         <Menu className="w-5 h-5" />
+        {chatUnread > 0 && (
+          <span className="pointer-events-none absolute -right-1 -top-0.5">
+            <UnreadBadge count={chatUnread} />
+          </span>
+        )}
       </button>
 
       {/* El buscador ocupa el hueco que antes era espaciador: con la app
