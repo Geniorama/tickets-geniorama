@@ -3,7 +3,9 @@ import { canOpenModule } from "@/lib/access/can";
 import { isStaff } from "@/lib/roles";
 import { chatProjectWhere, clientMemberships, type ChatActor } from "./access";
 import {
+  CUSTOM_CHANNEL_PREFIX,
   defaultStatusFeed,
+  DIRECT_CHANNEL_PREFIX,
   GENERAL_CHANNEL,
   isStoredChannel,
   MESSAGE_PAGE_SIZE,
@@ -104,18 +106,26 @@ async function unreadByChannel(userId: string, isClient: boolean): Promise<Map<s
 }
 
 /**
- * Los canales de alguien: el general, los propios en que está y sus proyectos,
- * cada grupo con los de actividad más reciente primero. Un proyecto inactivo solo aparece si tiene algo sin leer (o si
- * es el que se está abriendo, `include`).
+ * Los canales de alguien: el general, sus mensajes directos, los propios en que
+ * está y sus proyectos, cada grupo con los de actividad más reciente primero. Un
+ * proyecto inactivo solo aparece si tiene algo sin leer, y un directo, si tiene
+ * algún mensaje; en ambos casos, también si es el que se está abriendo (`include`).
  */
 export async function listChannels(actor: ChatActor, include?: string): Promise<ChatChannel[]> {
   if (!isStaff(actor.role)) return listClientChannels(actor.id);
   const hasProjects = await canOpenModule(actor, "PROYECTOS");
-  const [unread, last, custom, withClient, projects] = await Promise.all([
+  const [unread, last, direct, custom, withClient, projects] = await Promise.all([
     unreadByChannel(actor.id, false),
     prisma.teamMessage.groupBy({ by: ["projectId", "channelId"], _max: { createdAt: true } }),
     prisma.teamChannel.findMany({
-      where: { projectId: null, ...(actor.role === "ADMINISTRADOR" ? {} : { members: { some: { userId: actor.id } } }) },
+      where: { id: { startsWith: DIRECT_CHANNEL_PREFIX }, members: { some: { userId: actor.id } } },
+      select: { id: true, members: { where: { userId: { not: actor.id } }, select: { user: { select: { name: true } } } } },
+    }),
+    prisma.teamChannel.findMany({
+      where: {
+        id: { startsWith: CUSTOM_CHANNEL_PREFIX },
+        ...(actor.role === "ADMINISTRADOR" ? {} : { members: { some: { userId: actor.id } } }),
+      },
       select: { id: true, name: true },
     }),
     hasProjects
@@ -147,6 +157,9 @@ export async function listChannels(actor: ChatActor, include?: string): Promise<
 
   return sortChannels([
     toChannel("general", GENERAL_CHANNEL, "General", false),
+    ...direct
+      .filter((c) => c.members.length > 0 && (lastAt.get(c.id) || c.id === include))
+      .map((c) => toChannel("direct", c.id, c.members[0].user.name, false)),
     ...custom.map((c) => toChannel("custom", c.id, c.name, false)),
     ...withClient.map((c) => ({ ...toChannel("client", c.id, c.project!.name, false), projectId: c.projectId! })),
     ...projectChannels,

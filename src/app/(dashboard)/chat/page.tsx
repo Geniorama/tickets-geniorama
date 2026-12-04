@@ -3,7 +3,7 @@ import { getRequiredSession } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { canAccessChannel, findChatActor } from "@/lib/chat/access";
 import { listChannels } from "@/lib/chat/queries";
-import { GENERAL_CHANNEL, isProjectChannel, isStoredChannel } from "@/lib/chat/types";
+import { GENERAL_CHANNEL, isDirectChannel, isProjectChannel, isStoredChannel } from "@/lib/chat/types";
 import { isStaff } from "@/lib/roles";
 import { ChatView } from "@/components/chat/chat-view";
 
@@ -26,14 +26,30 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
     ? await prisma.teamChannel.findUnique({ where: { id: channel }, select: { name: true, projectId: true, project: { select: { name: true } } } })
     : null;
   const project = isProjectChannel(channel) ? await prisma.project.findUnique(query) : null;
+  // Para los mensajes directos: con quién se puede abrir uno
+  const teammates = staff
+    ? await prisma.user.findMany({
+        where: { isActive: true, role: { in: ["ADMINISTRADOR", "COLABORADOR"] }, id: { not: actor.id } },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
+  // Un directo se llama como la otra persona, aunque ya no esté activa
+  const partner = isDirectChannel(channel)
+    ? await prisma.teamChannelMember.findFirst({
+        where: { channelId: channel, userId: { not: actor.id } },
+        select: { user: { select: { name: true } } },
+      })
+    : null;
 
   return (
     <ChatView
       channel={channel}
-      channelName={stored?.project?.name ?? stored?.name ?? project?.name ?? "General"}
+      channelName={partner?.user.name ?? stored?.project?.name ?? stored?.name ?? project?.name ?? "General"}
       clientProjectId={stored?.projectId ?? null}
       isAdmin={actor.role === "ADMINISTRADOR"}
       isClient={!staff}
+      teammates={teammates}
     />
   );
 }

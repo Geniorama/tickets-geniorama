@@ -10,9 +10,9 @@ import { deleteFile, uploadChatFile, validateFile } from "@/lib/s3";
 import { canAccessChannel, currentChatActor, type ChatActor } from "./access";
 import { publishChat } from "./bus";
 import { pickChatFiles } from "./files";
-import { notifyChatMentions } from "./mentions";
+import { notifyChatMentions, notifyDirectMessage } from "./mentions";
 import { channelColumns, messageSelect, toChatMessage } from "./queries";
-import { MAX_MESSAGE_LENGTH, type ChatMessage } from "./types";
+import { isDirectChannel, MAX_MESSAGE_LENGTH, type ChatMessage } from "./types";
 import { extractMentionIds } from "@/lib/comments";
 
 export const NO_ACCESS = "No tienes acceso a este chat.";
@@ -89,9 +89,10 @@ export async function postChatMessage(
   const message = toChatMessage(row);
   publishChat({ type: "message", message });
   // El mensaje ya salió: un fallo al avisar no debe hacer que parezca que no
-  await notifyChatMentions(actor, channel, extractMentionIds(parsed.data)).catch((err) =>
-    console.error("[chat] no se pudo avisar de una mención", err),
-  );
+  await (isDirectChannel(channel)
+    ? notifyDirectMessage(actor, channel)
+    : notifyChatMentions(actor, channel, extractMentionIds(parsed.data))
+  ).catch((err) => console.error("[chat] no se pudo avisar de un mensaje", err));
 
   return { message };
 }

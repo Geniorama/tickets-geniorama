@@ -14,6 +14,16 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.155.0] — 2026-12-04
+
+### Mensajes directos en el chat
+- Cualquiera del equipo puede escribirle en privado a otra persona del equipo, desde el botón de «Mensajes directos» en la página «Chat».
+- La conversación solo la ven sus dos participantes; los administradores no entran en las ajenas. Los clientes no tienen mensajes directos.
+- Admite lo mismo que los demás chats: archivos, emojis, referencias con `#`, editar y borrar.
+- A quien recibe le llega aviso por la campana y push, sin el texto: uno por tanda (el primer mensaje sin leer, y no si estaba leyendo la conversación hace un momento). Sin correo, WhatsApp ni Google Chat.
+- La conversación le aparece a la otra persona cuando llega el primer mensaje.
+- Sin cambios en la base de datos.
+
 ## [1.154.0] — 2026-12-03
 
 ### Archivos adjuntos en el chat

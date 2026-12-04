@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { canAccessChannel, currentChatActor, eligibleClients } from "@/lib/chat/access";
+import { isCustomChannel } from "@/lib/chat/types";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,8 @@ export async function GET(req: NextRequest) {
   }
 
   const id = req.nextUrl.searchParams.get("channel");
+  // Quién está en un directo no se consulta por aquí
+  if (id && !isCustomChannel(id)) return NextResponse.json({ error: "Sin acceso" }, { status: 403 });
   const [staff, channel] = await Promise.all([
     prisma.user.findMany({
       where: { isActive: true, role: { in: ["ADMINISTRADOR", "COLABORADOR"] } },

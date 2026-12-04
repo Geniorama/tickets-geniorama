@@ -12,12 +12,18 @@ export const isCustomChannel = (channel: string) => channel.startsWith(CUSTOM_CH
 /** El canal de un proyecto en el que se habla con su cliente, aparte del interno. */
 export const CLIENT_CHANNEL_PREFIX = "cl_";
 export const isClientChannel = (channel: string) => channel.startsWith(CLIENT_CHANNEL_PREFIX);
-/** Los que tienen fila propia en la base (equipo o cliente). */
-export const isStoredChannel = (channel: string) => isCustomChannel(channel) || isClientChannel(channel);
+/** La conversación privada entre dos personas del equipo. */
+export const DIRECT_CHANNEL_PREFIX = "dm_";
+export const isDirectChannel = (channel: string) => channel.startsWith(DIRECT_CHANNEL_PREFIX);
+/** El id sale de la pareja: da igual quién la abra, siempre es la misma. */
+export const directChannelId = (a: string, b: string) => `${DIRECT_CHANNEL_PREFIX}${[a, b].sort().join("_")}`;
+/** Los que tienen fila propia en la base (equipo, cliente o directo). */
+export const isStoredChannel = (channel: string) =>
+  isCustomChannel(channel) || isClientChannel(channel) || isDirectChannel(channel);
 export const isProjectChannel = (channel: string) => channel !== GENERAL_CHANNEL && !isStoredChannel(channel);
 export const MAX_CHANNEL_NAME_LENGTH = 60;
 
-export type ChannelKind = "general" | "custom" | "client" | "project";
+export type ChannelKind = "general" | "direct" | "custom" | "client" | "project";
 
 export const MAX_MESSAGE_LENGTH = 4000;
 export const MESSAGE_PAGE_SIZE = 50;

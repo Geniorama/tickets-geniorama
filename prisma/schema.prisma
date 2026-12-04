@@ -2025,7 +2025,8 @@ model TeamMessageAttachment {
   @@map("team_message_attachments")
 }
 
-/// Canal creado por un administrador. Dos clases, por el prefijo del id:
+/// Canal con fila propia. Tres clases, por el prefijo del id: "dm_" es la
+/// conversación privada de dos personas del equipo (sin nombre);
 /// "ch_" es un canal del equipo con los miembros que se elijan; "cl_" es el
 /// canal con el cliente de un proyecto, cuyos miembros son solo clientes (el
 /// equipo entra el que entre al proyecto).

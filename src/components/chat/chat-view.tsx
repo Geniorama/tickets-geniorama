@@ -3,20 +3,24 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Hash, Lock, MessagesSquare, Plus, Users } from "lucide-react";
+import { Hash, Lock, MessageSquarePlus, MessagesSquare, Plus, User, Users } from "lucide-react";
 import { useChat } from "@/providers/chat-provider";
-import { isClientChannel, isCustomChannel, isProjectChannel, type ChannelKind } from "@/lib/chat/types";
+import { isClientChannel, isCustomChannel, isProjectChannel, type ChannelKind, type ChatChannel } from "@/lib/chat/types";
 import { ChannelDialog } from "./channel-dialog";
 import { Conversation } from "./conversation";
+import { DirectDialog } from "./direct-dialog";
 import { UnreadBadge } from "./unread-badge";
 
 const GROUP_LABEL: Record<ChannelKind, string | null> = {
   general: null,
+  direct: "Mensajes directos",
   custom: "Canales",
   client: "Con clientes",
   project: "Proyectos",
 };
-const KIND_ICON: Partial<Record<ChannelKind, typeof Hash>> = { custom: Users, client: MessagesSquare };
+const KIND_ICON: Partial<Record<ChannelKind, typeof Hash>> = { direct: User, custom: Users, client: MessagesSquare };
+/** En este orden salen los grupos de la lista. */
+const KINDS: ChannelKind[] = ["general", "direct", "custom", "client", "project"];
 
 /** La lista de canales y la conversación abierta. */
 export function ChatView({
@@ -25,6 +29,7 @@ export function ChatView({
   clientProjectId,
   isAdmin,
   isClient,
+  teammates,
 }: {
   channel: string;
   channelName: string;
@@ -32,6 +37,8 @@ export function ChatView({
   clientProjectId: string | null;
   isAdmin: boolean;
   isClient: boolean;
+  /** Con quién se puede abrir un mensaje directo; vacío para un cliente. */
+  teammates: { id: string; name: string }[];
 }) {
   const chat = useChat();
   const router = useRouter();
@@ -39,29 +46,53 @@ export function ChatView({
   const href = (c: string) => `/chat?c=${encodeURIComponent(c)}`;
   /** null: cerrado; "new": canal nuevo; si no, el canal que se está gestionando. */
   const [dialog, setDialog] = useState<{ channel: string | null; clientOf?: string } | null>(null);
+  const [pickingPerson, setPickingPerson] = useState(false);
   // La lista se actualiza en vivo: si renombran el canal, el título la sigue
   const title = channels?.find((c) => c.channel === channel)?.name ?? channelName;
-  const hasCustom = channels?.some((c) => c.kind === "custom");
   const withClient = channels?.find((c) => c.kind === "client" && c.projectId === channel)?.channel;
 
-  const newChannelButton = (
+  const addButton = (label: string, Icon: typeof Hash, onClick: () => void) => (
     <button
       type="button"
-      onClick={() => setDialog({ channel: null })}
-      aria-label="Nuevo canal"
-      title="Nuevo canal"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
       className="flex h-6 w-6 shrink-0 items-center justify-center rounded"
       style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
     >
-      <Plus className="h-3.5 w-3.5" />
+      <Icon className="h-3.5 w-3.5" />
     </button>
   );
-  const groupTitle = (label: string, action?: React.ReactNode) => (
-    <div className="flex items-center justify-between gap-2 px-2 pb-1 pt-3">
-      <p className="text-[0.6875rem] font-bold uppercase tracking-wider" style={{ color: "var(--app-text-muted)" }}>{label}</p>
-      {action}
-    </div>
-  );
+  const newDirectButton = addButton("Nuevo mensaje directo", MessageSquarePlus, () => setPickingPerson(true));
+  const newChannelButton = addButton("Nuevo canal", Plus, () => setDialog({ channel: null }));
+  /** Los grupos que se pueden ampliar salen aunque estén vacíos: ahí está el botón. */
+  const groupAction: Partial<Record<ChannelKind, React.ReactNode>> = {
+    direct: isClient ? undefined : newDirectButton,
+    custom: isAdmin ? newChannelButton : undefined,
+  };
+
+  const channelItem = (c: ChatChannel) => {
+    const active = c.channel === channel;
+    const Icon = KIND_ICON[c.kind] ?? (c.isPrivate ? Lock : Hash);
+    return (
+      <li key={c.channel}>
+        <Link
+          href={href(c.channel)}
+          aria-current={active ? "page" : undefined}
+          className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm"
+          style={{
+            backgroundColor: active ? "var(--app-nav-hover-bg)" : "transparent",
+            color: "var(--app-body-text)",
+            fontWeight: active || c.unread > 0 ? 600 : 400,
+          }}
+        >
+          <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: active ? "#fd1384" : "var(--app-text-muted)" }} />
+          <span className="min-w-0 flex-1 truncate" title={c.name}>{c.name}</span>
+          <UnreadBadge count={c.unread} />
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <div
@@ -82,10 +113,12 @@ export function ChatView({
               {c.name}
               {/* En el selector no hay grupos: el nombre se repite con el chat interno */}
               {c.kind === "client" && !isClient ? " (con el cliente)" : ""}
+              {c.kind === "direct" ? " (directo)" : ""}
               {c.unread > 0 ? ` (${c.unread})` : ""}
             </option>
           ))}
         </select>
+        {!isClient && newDirectButton}
         {isAdmin && newChannelButton}
       </div>
 
@@ -95,37 +128,24 @@ export function ChatView({
         style={{ borderRight: "1px solid var(--chat-divider)" }}
       >
         {!channels && <p className="px-2 py-1.5 text-sm" style={{ color: "var(--app-text-muted)" }}>Cargando…</p>}
-        <ul className="space-y-0.5">
-          {channels?.map((c, i) => {
-            const active = c.channel === channel;
-            const Icon = KIND_ICON[c.kind] ?? (c.isPrivate ? Lock : Hash);
-            const startsGroup = c.kind !== channels[i - 1]?.kind;
-            // Para un cliente son, sencillamente, sus proyectos
-            const label = isClient ? "Proyectos" : GROUP_LABEL[c.kind];
-            return (
-              <li key={c.channel}>
-                {/* Sin canales propios, el administrador necesita igualmente dónde crear el primero */}
-                {startsGroup && c.kind !== "general" && c.kind !== "custom" && channels[i - 1]?.kind !== "client" && isAdmin && !hasCustom && groupTitle("Canales", newChannelButton)}
-                {startsGroup && label && groupTitle(label, c.kind === "custom" && isAdmin ? newChannelButton : undefined)}
-                <Link
-                  href={href(c.channel)}
-                  aria-current={active ? "page" : undefined}
-                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm"
-                  style={{
-                    backgroundColor: active ? "var(--app-nav-hover-bg)" : "transparent",
-                    color: "var(--app-body-text)",
-                    fontWeight: active || c.unread > 0 ? 600 : 400,
-                  }}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: active ? "#fd1384" : "var(--app-text-muted)" }} />
-                  <span className="min-w-0 flex-1 truncate" title={c.name}>{c.name}</span>
-                  <UnreadBadge count={c.unread} />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        {isAdmin && channels && !channels.some((c) => c.kind !== "general") && groupTitle("Canales", newChannelButton)}
+        {channels && KINDS.map((kind) => {
+          const items = channels.filter((c) => c.kind === kind);
+          const add = groupAction[kind];
+          if (items.length === 0 && !add) return null;
+          // Para un cliente son, sencillamente, sus proyectos
+          const label = isClient ? "Proyectos" : GROUP_LABEL[kind];
+          return (
+            <div key={kind}>
+              {label && (
+                <div className="flex items-center justify-between gap-2 px-2 pb-1 pt-3">
+                  <p className="text-[0.6875rem] font-bold uppercase tracking-wider" style={{ color: "var(--app-text-muted)" }}>{label}</p>
+                  {add}
+                </div>
+              )}
+              <ul className="space-y-0.5">{items.map(channelItem)}</ul>
+            </div>
+          );
+        })}
       </nav>
 
       <Conversation
@@ -158,6 +178,7 @@ export function ChatView({
       />
 
       {dialog && <ChannelDialog {...dialog} onClose={() => setDialog(null)} />}
+      {pickingPerson && <DirectDialog people={teammates} onClose={() => setPickingPerson(false)} />}
     </div>
   );
 }

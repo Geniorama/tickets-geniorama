@@ -3,6 +3,8 @@
  * envío, la conexión en tiempo real y las menciones.
  *
  *   · General → todo el equipo activo.
+ *   · Directo → las dos personas del equipo que lo forman, y nadie más: los
+ *     administradores tampoco entran en conversaciones ajenas.
  *   · Canal propio → sus miembros del equipo y los administradores.
  *   · Canal con el cliente → del equipo, quien entre al chat del proyecto; de
  *     los clientes, solo los añadidos que además sigan pudiendo ver ese
@@ -20,7 +22,14 @@ import { auth } from "@/auth";
 import { canOpenModule, usersWithModule } from "@/lib/access/can";
 import { isStaff } from "@/lib/roles";
 import type { Prisma, Role } from "@/generated/prisma";
-import { GENERAL_CHANNEL, isClientChannel, isCustomChannel, isProjectChannel, type ChatPerson } from "./types";
+import {
+  GENERAL_CHANNEL,
+  isClientChannel,
+  isCustomChannel,
+  isDirectChannel,
+  isProjectChannel,
+  type ChatPerson,
+} from "./types";
 
 export type ChatActor = { id: string; name: string; role: Role };
 
@@ -101,6 +110,9 @@ export async function canAccessChannel(actor: ChatActor, channel: string): Promi
     const found = await prisma.teamChannel.findUnique({ where: { id: channel }, select: { projectId: true } });
     return Boolean(found?.projectId) && canAccessChannel(actor, found!.projectId!);
   }
+  if (isDirectChannel(channel)) {
+    return (await prisma.teamChannelMember.count({ where: { channelId: channel, userId: actor.id } })) > 0;
+  }
   if (isCustomChannel(channel)) {
     const mine = actor.role === "ADMINISTRADOR" ? {} : { members: { some: { userId: actor.id } } };
     return (await prisma.teamChannel.count({ where: { id: channel, ...mine } })) > 0;
@@ -129,6 +141,11 @@ export async function channelPeople(channel: string): Promise<ChatPerson[]> {
     orderBy: { name: "asc" },
   });
   if (channel === GENERAL_CHANNEL) return staff.map(({ id, name }) => ({ id, name }));
+  if (isDirectChannel(channel)) {
+    const members = await prisma.teamChannelMember.findMany({ where: { channelId: channel }, select: { userId: true } });
+    const ids = new Set(members.map((m) => m.userId));
+    return staff.filter((u) => ids.has(u.id)).map(({ id, name }) => ({ id, name }));
+  }
   if (isClientChannel(channel)) {
     const found = await prisma.teamChannel.findUnique({
       where: { id: channel },

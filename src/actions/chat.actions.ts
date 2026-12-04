@@ -16,11 +16,14 @@ import { EMPTY_MESSAGE, NO_ACCESS, postChatMessage, removeChatFiles, textSchema 
 import {
   CLIENT_CHANNEL_PREFIX,
   CUSTOM_CHANNEL_PREFIX,
+  directChannelId,
   GENERAL_CHANNEL,
+  isClientChannel,
   isCustomChannel,
   MAX_CHANNEL_NAME_LENGTH,
 } from "@/lib/chat/types";
 import { extractMentionIds } from "@/lib/comments";
+import { isStaff } from "@/lib/roles";
 
 export async function sendChatMessage(channel: string, body: string) {
   return postChatMessage(channel, body);
@@ -111,6 +114,33 @@ export async function markChatRead(channel: string) {
   });
   publishChat({ type: "read", channel, userId: actor.id });
   return { success: true };
+}
+
+// ── Mensajes directos: los abre cualquiera del equipo ──
+
+/**
+ * La conversación con alguien del equipo; la crea la primera vez. No se anuncia:
+ * a la otra persona le aparece cuando le llega el primer mensaje.
+ */
+export async function openDirectChat(userId: string) {
+  const actor = await currentChatActor();
+  if (!actor || !isStaff(actor.role)) return { error: NO_ACCESS };
+  const other = await prisma.user.findFirst({
+    where: { id: z.string().parse(userId), isActive: true, role: { in: ["ADMINISTRADOR", "COLABORADOR"] } },
+    select: { id: true },
+  });
+  if (!other || other.id === actor.id) return { error: "No puedes abrir un chat con esa persona." };
+
+  const id = directChannelId(actor.id, other.id);
+  // Sin fallar si ya existe, aunque los dos la abran a la vez
+  await prisma.$transaction([
+    prisma.teamChannel.createMany({ data: [{ id, name: "" }], skipDuplicates: true }),
+    prisma.teamChannelMember.createMany({
+      data: [actor.id, other.id].map((memberId) => ({ channelId: id, userId: memberId })),
+      skipDuplicates: true,
+    }),
+  ]);
+  return { channel: id };
 }
 
 // ── Canales propios: solo los administran los administradores ──
@@ -214,6 +244,8 @@ export async function updateChatChannel(id: string, input: ChannelInput) {
 
 export async function deleteChatChannel(id: string) {
   if (!(await currentChatAdmin())) return { error: NOT_ADMIN };
+  // Un directo no es un canal que se administre
+  if (!isCustomChannel(id) && !isClientChannel(id)) return { error: "Ese canal no se puede eliminar." };
   const files = await prisma.teamMessageAttachment.findMany({
     where: { message: { channelId: id } },
     select: { storagePath: true },
