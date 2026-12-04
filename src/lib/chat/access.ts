@@ -194,6 +194,19 @@ export async function channelPeople(channel: string): Promise<ChatPerson[]> {
     .map(({ id, name }) => ({ id, name }));
 }
 
+/**
+ * Los clientes de un canal que entraron después de escribirse un mensaje: no lo
+ * ven, ni el hilo que cuelgue de él.
+ */
+export async function clientsJoinedAfter(channel: string, date: Date): Promise<string[]> {
+  if (!isClientChannel(channel)) return [];
+  const late = await prisma.teamChannelMember.findMany({
+    where: { channelId: channel, joinedAt: { gt: date }, user: { role: "CLIENTE", isActive: true } },
+    select: { userId: true },
+  });
+  return late.map((m) => m.userId);
+}
+
 /** Los clientes que se pueden añadir al canal de un proyecto: los que ya lo ven. */
 export async function eligibleClients(projectId: string): Promise<{ id: string; name: string }[]> {
   const project = await prisma.project.findFirst({

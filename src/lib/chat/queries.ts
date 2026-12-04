@@ -9,9 +9,12 @@ import {
   GENERAL_CHANNEL,
   isStoredChannel,
   MESSAGE_PAGE_SIZE,
+  isDirectChannel,
+  threadReadKey,
   type ChannelKind,
   type ChatChannel,
   type ChatMessage,
+  type ChatReaction,
 } from "./types";
 import { sortChannels } from "./sort";
 
@@ -36,6 +39,10 @@ export const messageSelect = {
   isSystem: true,
   author: { select: { name: true, role: true } },
   attachments: { select: { url: true, name: true }, orderBy: { position: "asc" } },
+  reactions: { select: { type: true, userId: true, user: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+  parentId: true,
+  parent: { select: { createdAt: true } },
+  replies: { where: { deletedAt: null }, select: { authorId: true, createdAt: true }, orderBy: { createdAt: "asc" } },
 } as const;
 
 type Row = {
@@ -50,6 +57,10 @@ type Row = {
   isSystem: boolean;
   author: { name: string; role: string };
   attachments: { url: string; name: string }[];
+  reactions: { type: ChatReaction["type"]; userId: string; user: { name: string } }[];
+  parentId: string | null;
+  parent: { createdAt: Date } | null;
+  replies: { authorId: string; createdAt: Date }[];
 };
 
 export function toChatMessage(row: Row): ChatMessage {
@@ -65,23 +76,66 @@ export function toChatMessage(row: Row): ChatMessage {
     editedAt: row.editedAt?.toISOString() ?? null,
     deleted: Boolean(row.deletedAt),
     system: row.isSystem,
+    parentId: row.parentId,
+    rootCreatedAt: row.parent?.createdAt.toISOString() ?? null,
+    replyCount: row.replies.length,
+    repliers: [...new Set(row.replies.map((r) => r.authorId))],
+    reactions: row.deletedAt ? [] : row.reactions.map((r) => ({ type: r.type, userId: r.userId, name: r.user.name })),
   };
 }
 
+/** Los mensajes que abren hilo con respuestas que `userId` no ha visto, de los suyos. */
+async function withNewReplies(channel: string, userId: string, rows: Row[]) {
+  const mine = rows.filter(
+    (m) => m.replies.length > 0 && (isDirectChannel(channel) || m.authorId === userId || m.replies.some((r) => r.authorId === userId)),
+  );
+  const reads = mine.length
+    ? await prisma.teamChatRead.findMany({ where: { userId, channel: { in: mine.map((m) => threadReadKey(m.id)) } } })
+    : [];
+  const readAt = new Map(reads.map((r) => [r.channel, r.lastReadAt]));
+  const fresh = new Set(
+    mine
+      .filter((m) => m.replies.some((r) => r.authorId !== userId && r.createdAt > (readAt.get(threadReadKey(m.id)) ?? new Date(0))))
+      .map((m) => m.id),
+  );
+  return rows.map((row) => ({ ...toChatMessage(row), newReplies: fresh.has(row.id) }));
+}
+
 /**
- * Una página del canal, en orden cronológico. `before` es el id del más antiguo
- * que ya se tiene; `since`, desde cuándo puede ver quien pregunta.
+ * Una página del canal, en orden cronológico y sin las respuestas de los hilos.
+ * `before` es el id del más antiguo que ya se tiene; `since`, desde cuándo puede
+ * ver quien pregunta.
  */
-export async function listMessages(channel: string, before?: string, since?: Date) {
+export async function listMessages(channel: string, userId: string, before?: string, since?: Date) {
   const rows = await prisma.teamMessage.findMany({
-    where: { ...channelColumns(channel), ...(since ? { createdAt: { gte: since } } : {}) },
+    where: { ...channelColumns(channel), parentId: null, ...(since ? { createdAt: { gte: since } } : {}) },
     select: messageSelect,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MESSAGE_PAGE_SIZE + 1,
     ...(before ? { cursor: { id: before }, skip: 1 } : {}),
   });
   const hasMore = rows.length > MESSAGE_PAGE_SIZE;
-  return { messages: rows.slice(0, MESSAGE_PAGE_SIZE).reverse().map(toChatMessage), hasMore };
+  return { messages: await withNewReplies(channel, userId, rows.slice(0, MESSAGE_PAGE_SIZE).reverse()), hasMore };
+}
+
+/** El mensaje que abre un hilo, si quien pregunta puede verlo. */
+export function findThreadRoot(channel: string, rootId: string, since?: Date) {
+  return prisma.teamMessage.findFirst({
+    where: { id: rootId, ...channelColumns(channel), parentId: null, isSystem: false, ...(since ? { createdAt: { gte: since } } : {}) },
+    select: messageSelect,
+  });
+}
+
+/** Un hilo entero: el mensaje que lo abre y sus respuestas en orden. */
+export async function getThread(channel: string, rootId: string, since?: Date) {
+  const root = await findThreadRoot(channel, rootId, since);
+  if (!root) return null;
+  const replies = await prisma.teamMessage.findMany({
+    where: { parentId: rootId },
+    select: messageSelect,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  return { root: toChatMessage(root), replies: replies.map(toChatMessage) };
 }
 
 export async function getStatusFeed(channel: string) {
@@ -99,6 +153,8 @@ async function unreadByChannel(userId: string, isClient: boolean): Promise<Map<s
     WHERE m.author_id <> ${userId}
       AND (NOT ${isClient} OR m.created_at >= cm.joined_at)
       AND m.deleted_at IS NULL
+      -- Las respuestas de un hilo avisan a quienes participan, no a todo el canal
+      AND m.parent_id IS NULL
       AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)
     GROUP BY 1
   `;

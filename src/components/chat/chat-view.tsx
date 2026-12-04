@@ -30,6 +30,7 @@ export function ChatView({
   isAdmin,
   isClient,
   teammates,
+  threadId,
 }: {
   channel: string;
   channelName: string;
@@ -39,6 +40,8 @@ export function ChatView({
   isClient: boolean;
   /** Con quién se puede abrir un mensaje directo; vacío para un cliente. */
   teammates: { id: string; name: string }[];
+  /** El hilo abierto junto a la conversación. */
+  threadId: string | null;
 }) {
   const chat = useChat();
   const router = useRouter();
@@ -150,6 +153,7 @@ export function ChatView({
 
       <Conversation
         key={channel}
+        threadId={threadId}
         channel={channel}
         title={title}
         projectHref={clientProjectId ? `/proyectos/${clientProjectId}` : isProjectChannel(channel) ? `/proyectos/${channel}` : null}

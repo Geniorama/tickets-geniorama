@@ -497,6 +497,7 @@ model User {
   // Chat con el agente de atención dentro de la plataforma
   agentChatMessages AgentChatMessage[]
   teamMessages  TeamMessage[]
+  teamReactions TeamMessageReaction[]
   teamChatReads TeamChatRead[]
   teamChannels  TeamChannelMember[]
 
@@ -1996,16 +1997,37 @@ model TeamMessage {
   deletedAt DateTime? @map("deleted_at")
   /// Anuncio automático de un cambio de estado, a nombre de quien lo hizo.
   isSystem  Boolean   @default(false) @map("is_system")
+  /// El mensaje que abre el hilo, si es una respuesta. Los hilos tienen un solo nivel.
+  parentId  String?   @map("parent_id")
 
+  parent  TeamMessage?  @relation("TeamThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies TeamMessage[] @relation("TeamThread")
   project Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   channel TeamChannel? @relation(fields: [channelId], references: [id], onDelete: Cascade)
   author  User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   attachments TeamMessageAttachment[]
+  reactions   TeamMessageReaction[]
 
   @@index([projectId, createdAt])
   @@index([channelId, createdAt])
+  @@index([parentId, createdAt])
   @@map("team_messages")
+}
+
+/// Reacción a un mensaje del chat: las mismas de los comentarios, una por persona.
+model TeamMessageReaction {
+  messageId String       @map("message_id")
+  userId    String       @map("user_id")
+  type      ReactionType
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  message TeamMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("team_message_reactions")
 }
 
 /// Archivo subido con un mensaje del chat. Al borrar el mensaje se borra

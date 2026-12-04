@@ -3,6 +3,8 @@
  * Sin Prisma ni módulos de Node: lo importan componentes cliente.
  */
 
+import type { ReactionType } from "@/generated/prisma";
+
 /** El canal de todo el equipo. Los demás son ids de proyecto o de un canal guardado. */
 export const GENERAL_CHANNEL = "general";
 
@@ -46,7 +48,21 @@ export type ChatMessage = {
   deleted: boolean;
   /** Anuncio automático: no se edita ni se borra. */
   system: boolean;
+  /** Si es una respuesta: el mensaje que abre el hilo y cuándo se escribió. */
+  parentId: string | null;
+  rootCreatedAt: string | null;
+  /** Respuestas sin borrar y quiénes las escribieron. */
+  replyCount: number;
+  repliers: string[];
+  /** Hay respuestas sin ver en un hilo en el que participa quien mira. */
+  newReplies?: boolean;
+  reactions: ChatReaction[];
 };
+
+export type ChatReaction = { type: ReactionType; userId: string; name: string };
+
+/** Cómo se guarda hasta dónde se ha leído un hilo, junto a lo leído por canal. */
+export const threadReadKey = (rootId: string) => `t:${rootId}`;
 
 export type ChatAttachment = { type: "file"; url: string; name: string };
 

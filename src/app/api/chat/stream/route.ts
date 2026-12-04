@@ -72,8 +72,9 @@ export async function GET(req: NextRequest) {
             if (event.userId === userId) send(event);
           } else {
             const since = await allowed(event.message.channel);
-            // La edición de un mensaje anterior a la entrada de un cliente tampoco le llega
-            if (since !== null && event.message.createdAt >= since) send(event);
+            // La edición de un mensaje anterior a la entrada de un cliente tampoco
+            // le llega, ni nada de un hilo abierto antes
+            if (since !== null && (event.message.rootCreatedAt ?? event.message.createdAt) >= since) send(event);
           }
         });
       });

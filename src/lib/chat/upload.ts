@@ -7,8 +7,10 @@ export async function uploadChatMessage(
   channel: string,
   body: string,
   files: File[],
+  parentId?: string,
 ): Promise<{ message?: ChatMessage; error?: string }> {
   const form = new FormData();
+  if (parentId) form.set("parent", parentId);
   form.set("channel", channel);
   form.set("body", body);
   for (const file of files) form.append("files", file);

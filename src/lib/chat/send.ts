@@ -7,11 +7,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { isStaff } from "@/lib/roles";
 import { deleteFile, uploadChatFile, validateFile } from "@/lib/s3";
-import { canAccessChannel, currentChatActor, type ChatActor } from "./access";
+import { canAccessChannel, currentChatActor, visibleSince, type ChatActor } from "./access";
 import { publishChat } from "./bus";
 import { pickChatFiles } from "./files";
-import { notifyChatMentions, notifyDirectMessage } from "./mentions";
-import { channelColumns, messageSelect, toChatMessage } from "./queries";
+import { notifyChatMentions, notifyDirectMessage, notifyThreadReply } from "./mentions";
+import { channelColumns, findThreadRoot, messageSelect, toChatMessage } from "./queries";
 import { isDirectChannel, MAX_MESSAGE_LENGTH, type ChatMessage } from "./types";
 import { extractMentionIds } from "@/lib/comments";
 
@@ -23,6 +23,12 @@ export const textSchema = z
   .max(MAX_MESSAGE_LENGTH, `El mensaje no puede pasar de ${MAX_MESSAGE_LENGTH} caracteres.`);
 
 export const EMPTY_MESSAGE = "Escribe un mensaje.";
+
+/** Una respuesta cambia el contador del mensaje que abre su hilo. */
+export async function publishThreadRoot(rootId: string) {
+  const row = await prisma.teamMessage.findUnique({ where: { id: rootId }, select: messageSelect });
+  if (row) publishChat({ type: "update", message: toChatMessage(row) });
+}
 
 type Uploaded = { url: string; name: string; storagePath: string; position: number };
 
@@ -61,6 +67,7 @@ export async function postChatMessage(
   channel: string,
   body: string,
   files: File[] = [],
+  parentId?: string,
 ): Promise<{ message: ChatMessage; error?: undefined } | { error: string; message?: undefined }> {
   const actor = await currentChatActor();
   if (!actor || !(await canAccessChannel(actor, channel))) return { error: NO_ACCESS };
@@ -68,6 +75,12 @@ export async function postChatMessage(
   const parsed = textSchema.safeParse(body);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (!parsed.data && files.length === 0) return { error: EMPTY_MESSAGE };
+
+  // Solo se responde en un hilo de este canal que quien escribe pueda ver
+  const root = parentId ? await findThreadRoot(channel, parentId, await visibleSince(actor, channel)) : null;
+  if (parentId && (!root || (root.deletedAt && root.replies.length === 0))) {
+    return { error: "Ese mensaje ya no admite respuestas." };
+  }
 
   const result = await uploadAll(actor, channel, files);
   if ("error" in result) return result;
@@ -78,6 +91,7 @@ export async function postChatMessage(
         ...channelColumns(channel),
         authorId: actor.id,
         body: parsed.data,
+        ...(root ? { parentId: root.id } : {}),
         ...(result.uploaded.length ? { attachments: { create: result.uploaded } } : {}),
       },
       select: messageSelect,
@@ -89,10 +103,11 @@ export async function postChatMessage(
   const message = toChatMessage(row);
   publishChat({ type: "message", message });
   // El mensaje ya salió: un fallo al avisar no debe hacer que parezca que no
-  await (isDirectChannel(channel)
-    ? notifyDirectMessage(actor, channel)
-    : notifyChatMentions(actor, channel, extractMentionIds(parsed.data))
-  ).catch((err) => console.error("[chat] no se pudo avisar de un mensaje", err));
+  const mentioned = extractMentionIds(parsed.data);
+  const notices = root
+    ? [publishThreadRoot(root.id), notifyChatMentions(actor, channel, mentioned, root), notifyThreadReply(actor, channel, root, mentioned)]
+    : [isDirectChannel(channel) ? notifyDirectMessage(actor, channel) : notifyChatMentions(actor, channel, mentioned)];
+  await Promise.all(notices).catch((err) => console.error("[chat] no se pudo avisar de un mensaje", err));
 
   return { message };
 }

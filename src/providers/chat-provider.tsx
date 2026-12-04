@@ -78,7 +78,8 @@ export function ChatProvider({
         if (!channelsRef.current?.some((c) => c.channel === message.channel)) {
           void loadChannels();
         } else {
-          const counts = message.authorId !== userId && !isWatching(message.channel, activeChannel.current);
+          // Las respuestas de un hilo no suman al contador del canal
+          const counts = !message.parentId && message.authorId !== userId && !isWatching(message.channel, activeChannel.current);
           setChannels((list) =>
             list
               ? sortChannels(

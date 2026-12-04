@@ -9,13 +9,13 @@ import { ChatView } from "@/components/chat/chat-view";
 
 export const metadata = { title: "Chat" };
 
-export default async function ChatPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+export default async function ChatPage({ searchParams }: { searchParams: Promise<{ c?: string; t?: string }> }) {
   const session = await getRequiredSession();
   const actor = await findChatActor(session.user.id);
   if (!actor) redirect("/dashboard");
 
   const staff = isStaff(actor.role);
-  const requested = (await searchParams).c;
+  const { c: requested, t: threadId } = await searchParams;
   // Un cliente no tiene General: entra al primero de sus canales, si tiene alguno
   const channel = requested || (staff ? GENERAL_CHANNEL : (await listChannels(actor))[0]?.channel);
   if (!channel) redirect("/dashboard");
@@ -50,6 +50,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
       isAdmin={actor.role === "ADMINISTRADOR"}
       isClient={!staff}
       teammates={teammates}
+      threadId={threadId ?? null}
     />
   );
 }

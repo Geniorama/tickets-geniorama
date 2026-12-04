@@ -14,6 +14,24 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.157.0] — 2026-12-04
+
+### Reacciones en el chat
+- Se puede reaccionar a los mensajes y a las respuestas de los hilos con las mismas reacciones de los comentarios de tickets y tareas: 👍, 🧞, 👎 y 👀.
+- Una por persona y mensaje: elegir otra la cambia y repetir la misma la quita. Al pasar por encima se ve quiénes reaccionaron.
+- Se actualizan en vivo. No suman no leídos ni envían avisos; los avisos de cambios de estado no admiten reacciones.
+- Migración aditiva (`team_chat_reactions`).
+
+## [1.156.0] — 2026-12-04
+
+### Hilos en el chat
+- En todos los chats se puede responder a un mensaje en un hilo, que se abre junto a la conversación (en pantallas estrechas, en su lugar). Las respuestas admiten menciones, referencias, emojis, archivos, editar y borrar.
+- Bajo el mensaje se ve cuántas respuestas tiene y, a quien participa, si hay nuevas.
+- Las respuestas no suman al contador de no leídos del canal. Avisan por la campana y push a quien abrió el hilo y a quienes han respondido (en un directo, a la otra persona), una vez por tanda; el enlace abre el hilo. Las menciones avisan como siempre.
+- En el chat con el cliente, un hilo abierto antes de que un cliente entrara no lo ve ese cliente; el equipo lo ve indicado en el hilo.
+- Los hilos tienen un solo nivel y no se abren sobre los avisos de cambios de estado.
+- Migración aditiva (`team_chat_threads`).
+
 ## [1.155.0] — 2026-12-04
 
 ### Mensajes directos en el chat

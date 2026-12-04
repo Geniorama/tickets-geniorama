@@ -5,7 +5,8 @@ import type { ReactionType } from "@/generated/prisma";
 
 export type ReactionEntry = { type: ReactionType; userId: string };
 
-const REACTIONS: { type: ReactionType; emoji: string; label: string }[] = [
+/** Las reacciones que hay, para comentarios y para el chat. */
+export const REACTIONS: { type: ReactionType; emoji: string; label: string }[] = [
   { type: "LIKE",      emoji: "👍", label: "Like" },
   { type: "GENIO",     emoji: "🧞", label: "Genio" },
   { type: "DISLIKE",   emoji: "👎", label: "Dislike" },
