@@ -125,13 +125,13 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
       <button
         onClick={handleToggle}
         title="Notificaciones"
+        aria-label="Notificaciones"
+        className="h-10 w-10 sm:h-8 sm:w-8"
         style={{
           position: "relative",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          width: "2rem",
-          height: "2rem",
           borderRadius: "0.5rem",
           border: "none",
           background: "none",
@@ -139,7 +139,7 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
           color: isOpen ? "#fd1384" : "var(--app-icon-color)",
         }}
       >
-        <Bell style={{ width: "1.125rem", height: "1.125rem" }} />
+        <Bell className="h-5 w-5 sm:h-[1.125rem] sm:w-[1.125rem]" />
         {unreadCount > 0 && (
           <span
             style={{

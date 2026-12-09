@@ -123,10 +123,10 @@ export function ThreadPanel({
           onClick={onClose}
           aria-label="Cerrar el hilo"
           title="Cerrar el hilo"
-          className="flex h-9 w-9 items-center justify-center rounded-lg md:h-8 md:w-8"
+          className="flex h-10 w-10 items-center justify-center rounded-lg md:h-8 md:w-8"
           style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
         >
-          <X className="h-4 w-4" />
+          <X className="h-5 w-5 md:h-4 md:w-4" />
         </button>
       </header>
 

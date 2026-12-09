@@ -262,7 +262,7 @@ export function GlobalSearch() {
         onClick={() => setOpen(true)}
         aria-label="Buscar en toda la plataforma"
         title="Buscar (⌘K)"
-        className="w-9 h-9 md:w-full md:h-auto justify-center md:justify-start"
+        className="w-10 h-10 md:w-full md:h-auto justify-center md:justify-start"
         style={{
           display: "inline-flex", alignItems: "center", gap: "0.55rem",
           maxWidth: "26rem",
@@ -281,7 +281,7 @@ export function GlobalSearch() {
           e.currentTarget.style.color = "var(--app-text-muted)";
         }}
       >
-        <Search style={{ width: "1rem", height: "1rem", flexShrink: 0 }} />
+        <Search className="h-5 w-5 md:h-4 md:w-4" style={{ flexShrink: 0 }} />
         <span className="hidden md:inline" style={{ flex: 1, textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           Buscar tickets, tareas, proyectos…
         </span>

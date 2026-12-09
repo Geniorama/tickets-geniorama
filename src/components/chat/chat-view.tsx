@@ -60,7 +60,7 @@ export function ChatView({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg md:h-6 md:w-6 md:rounded"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg md:h-6 md:w-6 md:rounded"
       style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
     >
       <Icon className="h-3.5 w-3.5" />

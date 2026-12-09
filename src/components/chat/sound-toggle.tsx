@@ -19,10 +19,10 @@ export function SoundToggle() {
       }}
       aria-label={label}
       title={label}
-      className="flex h-8 w-8 items-center justify-center rounded-lg"
+      className="flex h-10 w-10 items-center justify-center rounded-lg md:h-8 md:w-8"
       style={{ border: "1px solid var(--chat-divider)", color: on ? "var(--app-body-text)" : "var(--app-text-muted)" }}
     >
-      {on ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+      {on ? <Volume2 className="h-5 w-5 md:h-4 md:w-4" /> : <VolumeX className="h-5 w-5 md:h-4 md:w-4" />}
     </button>
   );
 }

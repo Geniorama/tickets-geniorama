@@ -14,6 +14,14 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.162.0] — 2026-12-09
+
+### Botones más fáciles de pulsar en el móvil
+- En la barra superior (menú, buscar, ayuda, notificaciones, tema, perfil y salir) los botones pasan de unos 32 px a 40 px, con iconos más grandes y más separación entre ellos. «Salir» ahora tiene un área de pulsación propia en vez de un icono suelto.
+- En la cabecera del chat, los botones de sonido y de avisos de estado, el de gestionar el chat y los enlaces («Ver proyecto», «Chat interno»…) también tienen 40 px de alto y más espacio.
+- Los botones de nuevo mensaje directo, nuevo canal y cerrar hilo crecen igual.
+- En el ordenador todo se ve como antes.
+
 ## [1.161.0] — 2026-12-09
 
 ### Notas de voz en el chat

@@ -30,7 +30,7 @@ export function TourHelpButton() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors"
+        className="flex h-10 w-10 items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-8"
         style={{ color: "var(--app-icon-color)" }}
         onMouseEnter={(e) => (e.currentTarget.style.color = "var(--app-body-text)")}
         onMouseLeave={(e) => (e.currentTarget.style.color = "var(--app-icon-color)")}

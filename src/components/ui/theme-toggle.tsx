@@ -20,7 +20,7 @@ export function ThemeToggle() {
   return (
     <button
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors"
+      className="flex h-10 w-10 items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-8"
       style={{
         color: "var(--app-icon-color)",
         backgroundColor: "transparent",
@@ -36,7 +36,7 @@ export function ThemeToggle() {
       title={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
       aria-label={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
     >
-      {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      {isDark ? <Sun className="h-5 w-5 sm:h-4 sm:w-4" /> : <Moon className="h-5 w-5 sm:h-4 sm:w-4" />}
     </button>
   );
 }

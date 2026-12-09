@@ -66,10 +66,10 @@ export function StatusSettings({
         aria-expanded={open}
         aria-label="Avisos de cambios de estado"
         title="Avisos de cambios de estado"
-        className="flex h-8 w-8 items-center justify-center rounded-lg"
+        className="flex h-10 w-10 items-center justify-center rounded-lg md:h-8 md:w-8"
         style={{ border: "1px solid var(--chat-divider)", color: active ? "#fd1384" : "var(--app-text-muted)" }}
       >
-        <Icon className="h-4 w-4" />
+        <Icon className="h-5 w-5 md:h-4 md:w-4" />
       </button>
       {open && (
         <div

@@ -209,13 +209,13 @@ export function Conversation({
           style={{ borderBottom: "1px solid var(--chat-divider)", backgroundColor: "var(--app-card-bg)" }}
         >
           <h1 className="m-0 min-w-0 truncate text-base font-bold" style={{ color: "var(--app-body-text)" }}>{title}</h1>
-          <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs max-md:w-full max-md:justify-end">
+          <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs max-md:w-full max-md:justify-end max-md:gap-x-2">
             {!connected && (
               <span role="status" style={{ color: "var(--app-text-muted)" }}>Reconectando…</span>
             )}
-            {projectHref && <Link href={projectHref} className="whitespace-nowrap font-semibold" style={{ color: "#fd1384" }}>Ver proyecto</Link>}
+            {projectHref && <Link href={projectHref} className="inline-flex min-h-10 items-center whitespace-nowrap px-1 text-sm font-semibold md:min-h-0 md:px-0 md:text-xs" style={{ color: "#fd1384" }}>Ver proyecto</Link>}
             {links.map((l) => (
-              <Link key={l.href} href={l.href} className="whitespace-nowrap font-semibold" style={{ color: "#fd1384" }}>{l.label}</Link>
+              <Link key={l.href} href={l.href} className="inline-flex min-h-10 items-center whitespace-nowrap px-1 text-sm font-semibold md:min-h-0 md:px-0 md:text-xs" style={{ color: "#fd1384" }}>{l.label}</Link>
             ))}
             {action && (
               <button
@@ -223,7 +223,7 @@ export function Conversation({
                 onClick={action.run}
                 aria-label={action.label}
                 title={action.label}
-                className="flex h-8 items-center gap-1.5 rounded-lg px-2 font-semibold sm:px-2.5"
+                className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg px-2 font-semibold sm:px-2.5 md:h-8"
                 style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
               >
                 <Users className="h-4 w-4" /> <span className="hidden sm:inline">{action.label}</span>

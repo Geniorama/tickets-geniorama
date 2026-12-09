@@ -40,7 +40,7 @@ export function Topbar({
   const chatUnread = useChat()?.totalUnread ?? 0;
   return (
     <header
-      className="h-14 flex items-center justify-between px-4 lg:px-6"
+      className="h-14 flex items-center justify-between px-2 sm:px-4 lg:px-6"
       style={{
         backgroundColor: "var(--app-header-bg)",
         borderBottom: "1px solid var(--app-border)",
@@ -48,14 +48,14 @@ export function Topbar({
     >
       {/* Botón hamburguesa — solo en móvil */}
       <button
-        className="relative lg:hidden p-2 rounded-lg transition-colors"
+        className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors lg:hidden"
         onClick={onMenuClick}
         aria-label={chatUnread > 0 ? `Abrir menú (${chatUnread} mensajes sin leer)` : "Abrir menú"}
         style={{ color: "var(--app-icon-color)" }}
         onMouseEnter={(e) => (e.currentTarget.style.color = "var(--app-body-text)")}
         onMouseLeave={(e) => (e.currentTarget.style.color = "var(--app-icon-color)")}
       >
-        <Menu className="w-5 h-5" />
+        <Menu className="h-6 w-6" />
         {chatUnread > 0 && (
           <span className="pointer-events-none absolute -right-1 -top-0.5">
             <UnreadBadge count={chatUnread} />
@@ -66,11 +66,11 @@ export function Topbar({
       {/* El buscador ocupa el hueco que antes era espaciador: con la app
           partida en módulos, es el atajo para llegar a algo sin acordarse de
           en cuál vive. */}
-      <div data-tour-id="search" className="flex items-center flex-1 min-w-0 px-3 lg:pl-0 lg:pr-6">
+      <div data-tour-id="search" className="flex items-center flex-1 min-w-0 px-1 sm:px-3 lg:pl-0 lg:pr-6">
         <GlobalSearch />
       </div>
 
-      <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         <TourHelpButton />
         <span data-tour-id="notifications" className="flex items-center">
           <NotificationBell initialUnreadCount={unreadCount} />
@@ -82,7 +82,7 @@ export function Topbar({
         <Link
           href="/perfil"
           data-tour-id="profile"
-          className="flex items-center gap-2 sm:gap-3 rounded-lg px-1 py-1 transition-colors"
+          className="flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg transition-colors sm:h-auto sm:min-w-0 sm:justify-start sm:gap-3 sm:px-1 sm:py-1"
           style={{ color: "var(--app-icon-color)", textDecoration: "none" }}
           onMouseEnter={(e) => (e.currentTarget.style.color = "var(--app-body-text)")}
           onMouseLeave={(e) => (e.currentTarget.style.color = "var(--app-icon-color)")}
@@ -119,13 +119,14 @@ export function Topbar({
             } catch { /* ignorar — el logout procede igual */ }
             window.location.href = "/api/logout";
           }}
-          className="flex items-center gap-1.5 text-sm transition-colors cursor-pointer"
+          aria-label="Cerrar sesión"
+          className="flex h-10 w-10 items-center justify-center gap-1.5 rounded-lg text-sm transition-colors cursor-pointer sm:h-auto sm:w-auto"
           style={{ color: "var(--app-text-muted)", background: "none", border: "none", padding: 0 }}
           onMouseEnter={(e) => (e.currentTarget.style.color = "#fd1384")}
           onMouseLeave={(e) => (e.currentTarget.style.color = "var(--app-text-muted)")}
           title="Cerrar sesión"
         >
-          <LogOut className="w-4 h-4" />
+          <LogOut className="h-5 w-5 sm:h-4 sm:w-4" />
           <span className="hidden sm:inline">Salir</span>
         </button>
       </div>
