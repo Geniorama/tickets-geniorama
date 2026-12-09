@@ -14,6 +14,23 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.164.0] — 2026-12-09
+
+### Lista de chats clara en el móvil
+- El selector de chats del móvil (una lista desplegable del sistema, que no podía agrupar ni dar color) se sustituye por un botón con el chat actual que abre una hoja desde abajo con todos los chats.
+- La hoja los separa por tipo con su título —General, Mensajes directos, Canales, Con clientes y Proyectos— y cada tipo tiene su icono. Los proyectos ya no se confunden con los canales: llevan una carpeta.
+- Los chats con mensajes pendientes se ven de un vistazo: fila teñida de rosa, nombre en negrita, icono rosa y el número. Cada grupo muestra además cuántos pendientes tiene.
+- El botón del chat actual avisa con un número cuántos mensajes hay pendientes en los demás chats, sin tener que abrir la lista.
+- Los botones de «Nuevo mensaje directo» y «Nuevo canal» están en el título de su grupo, dentro de la hoja.
+- Filas más altas y con letra más grande para pulsarlas bien. En el ordenador la lista lateral queda igual, con los mismos iconos y el mismo tinte en lo pendiente.
+
+## [1.163.0] — 2026-12-09
+
+### Botón de feedback compacto y acceso directo al chat
+- El botón de «Feedback» ya no es una píldora ancha que tapa la interfaz: es un botón redondo y pequeño, apilado justo encima del de GENIA. Si no tienes GENIA, queda en su lugar en la esquina.
+- El cronómetro flotante sube para no solaparse con los dos botones.
+- En el móvil y la tablet hay un botón «Chat» fijo abajo a la izquierda, visible en todas las pantallas, con el número de mensajes pendientes. En la pantalla del chat y en el ordenador (donde el menú ya lo tiene) no aparece.
+
 ## [1.162.0] — 2026-12-09
 
 ### Botones más fáciles de pulsar en el móvil

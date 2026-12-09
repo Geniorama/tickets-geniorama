@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { FloatingTimer } from "./floating-timer";
+import { ChatFab } from "@/components/chat/chat-fab";
 import { AgentChatFab } from "@/components/agent-chat/agent-chat-fab";
 import { TourController } from "@/components/tour/tour-controller";
 import { ChatProvider } from "@/providers/chat-provider";
@@ -88,6 +89,7 @@ export function DashboardShell({
         </div>
 
         <FloatingTimer />
+        {features.includes("chat") && <ChatFab />}
         {features.includes("agentChat") && <AgentChatFab />}
         <TourController role={role} />
       </div>

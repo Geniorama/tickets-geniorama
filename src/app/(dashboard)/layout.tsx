@@ -83,7 +83,7 @@ export default async function DashboardLayout({
         </Suspense>
         {geniaPending && <GeniaWhatsAppBanner userId={userId} hasPhone={Boolean(me?.whatsappPhone)} />}
         {children}
-        <FeedbackWidget />
+        <FeedbackWidget aboveGenia={agentChat} />
       </DashboardShell>
     </TimerProvider>
   );

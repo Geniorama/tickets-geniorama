@@ -18,8 +18,11 @@ import {
  * Botón flotante «Feedback» (AG·P-1): disponible en todas las pantallas del
  * dashboard para cualquier rol. Captura sin preguntar la pantalla, el navegador
  * y el tamaño de la ventana; quién es y de qué empresa lo pone el servidor.
+ *
+ * Es un botón redondo y pequeño, apilado sobre el de GENIA (`aboveGenia`) para
+ * ocupar la misma esquina sin tapar la interfaz; sin GENIA baja a su sitio.
  */
-export function FeedbackWidget() {
+export function FeedbackWidget({ aboveGenia = false }: { aboveGenia?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<FeedbackTypeKey>("IDEA");
@@ -89,17 +92,21 @@ export function FeedbackWidget() {
   // Sin sesión no hay dashboard, y esto solo se monta dentro de él.
   // En el chat, además, el botón flotante taparía el de enviar.
   if (!pathname || pathname === "/chat") return null;
+  // GENIA tampoco sale en su propia pantalla: ahí no hay nada sobre lo que apilarse
+  const stacked = aboveGenia && pathname !== "/mi-asistente" && !pathname.startsWith("/mi-asistente/");
 
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-24 z-40 flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 print:hidden"
+        // Centrado sobre el botón de GENIA (3,25 rem a 1,5 rem del borde)
+        style={{ bottom: stacked ? "5.5rem" : "1.5rem", right: "1.75rem" }}
+        className="fixed z-40 flex h-11 w-11 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 print:hidden"
         aria-label="Enviar feedback"
+        title="Enviar feedback"
       >
-        <MessageSquarePlus className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline">Feedback</span>
+        <MessageSquarePlus className="h-5 w-5" aria-hidden />
       </button>
 
       {open && (
