@@ -60,7 +60,7 @@ export function ChatView({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-6 w-6 shrink-0 items-center justify-center rounded"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg md:h-6 md:w-6 md:rounded"
       style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
     >
       <Icon className="h-3.5 w-3.5" />
@@ -99,8 +99,8 @@ export function ChatView({
 
   return (
     <div
-      className="flex h-full min-h-[24rem] flex-col overflow-hidden rounded-xl md:flex-row"
-      style={{ border: "1px solid var(--chat-divider)", backgroundColor: "var(--app-card-bg)" }}
+      className="flex h-full flex-col overflow-hidden border-y border-[var(--chat-divider)] md:min-h-[24rem] md:flex-row md:rounded-xl md:border"
+      style={{ backgroundColor: "var(--app-card-bg)" }}
     >
       {/* En el móvil los canales van en un selector: la conversación necesita el ancho */}
       <div className="flex items-center gap-2 p-2 md:hidden" style={{ borderBottom: "1px solid var(--chat-divider)" }}>
@@ -108,7 +108,7 @@ export function ChatView({
           aria-label="Canal"
           value={channel}
           onChange={(e) => router.push(href(e.target.value))}
-          className="min-w-0 flex-1 rounded-lg px-3 py-2 text-sm"
+          className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-base"
           style={{ border: "1px solid var(--app-border)", backgroundColor: "var(--app-content-bg)", color: "var(--app-body-text)" }}
         >
           {(channels ?? [{ channel, name: channelName, unread: 0, threadUnread: 0, kind: undefined }]).map((c) => (

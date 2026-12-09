@@ -8,6 +8,7 @@ import { useChat } from "@/providers/chat-provider";
 import { EmojiPicker } from "./emoji-picker";
 import { PendingFiles, UploadingNotice } from "./pending-files";
 import { callAction, notifyActionError } from "@/lib/run-action";
+import { enterSends } from "@/lib/chat/keyboard";
 import { chatFileRule, pickChatFiles } from "@/lib/chat/files";
 import { uploadChatMessage } from "@/lib/chat/upload";
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatPerson } from "@/lib/chat/types";
@@ -142,7 +143,7 @@ export function ChatPane({
 
       {children}
 
-      <div className="px-3 pb-2 pt-3" style={{ borderTop: "1px solid var(--chat-divider)" }}>
+      <div className="px-2 pb-2 pt-2 md:px-3 md:pt-3" style={{ borderTop: "1px solid var(--chat-divider)" }}>
         {error && <p role="alert" className="mb-1.5 whitespace-pre-line text-xs" style={{ color: "#dc2626" }}>{error}</p>}
         <UploadingNotice count={uploading} />
         <PendingFiles files={files} onRemove={(i) => setFiles((current) => current.filter((_, idx) => idx !== i))} />
@@ -156,7 +157,7 @@ export function ChatPane({
             e.preventDefault();
             addFiles(pasted);
           }}
-          className="relative flex items-end gap-2"
+          className="relative flex items-end gap-1.5 md:gap-2"
         >
           <input
             ref={fileInput}
@@ -188,11 +189,11 @@ export function ChatPane({
               maxLength={MAX_MESSAGE_LENGTH}
               searchRefs={(q) => fetchRefs(channel, q)}
               placeholder={placeholder}
-              className="w-full resize-none rounded-lg px-3 py-2 text-sm"
+              className="w-full resize-none rounded-lg px-3 py-2 text-base md:text-sm"
               style={{ border: "1px solid var(--chat-divider)", backgroundColor: "var(--chat-canvas)", color: "var(--app-body-text)" }}
               onKeyDown={(e) => {
-                // Enter envía; Mayús+Enter salta de línea
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                // Enter envía (en el ordenador); Mayús+Enter salta de línea
+                if (enterSends(e)) {
                   e.preventDefault();
                   form.current?.requestSubmit();
                 }

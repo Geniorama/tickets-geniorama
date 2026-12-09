@@ -205,26 +205,28 @@ export function Conversation({
         }}
       >
         <header
-          className="relative z-10 flex items-center justify-between gap-3 px-4 py-3.5 shadow-sm"
+          className="relative z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2.5 shadow-sm md:px-4 md:py-3.5"
           style={{ borderBottom: "1px solid var(--chat-divider)", backgroundColor: "var(--app-card-bg)" }}
         >
           <h1 className="m-0 min-w-0 truncate text-base font-bold" style={{ color: "var(--app-body-text)" }}>{title}</h1>
-          <div className="flex min-h-8 shrink-0 items-center gap-3 text-xs">
+          <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs max-md:w-full max-md:justify-end">
             {!connected && (
               <span role="status" style={{ color: "var(--app-text-muted)" }}>Reconectando…</span>
             )}
-            {projectHref && <Link href={projectHref} className="font-semibold" style={{ color: "#fd1384" }}>Ver proyecto</Link>}
+            {projectHref && <Link href={projectHref} className="whitespace-nowrap font-semibold" style={{ color: "#fd1384" }}>Ver proyecto</Link>}
             {links.map((l) => (
-              <Link key={l.href} href={l.href} className="font-semibold" style={{ color: "#fd1384" }}>{l.label}</Link>
+              <Link key={l.href} href={l.href} className="whitespace-nowrap font-semibold" style={{ color: "#fd1384" }}>{l.label}</Link>
             ))}
             {action && (
               <button
                 type="button"
                 onClick={action.run}
-                className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-semibold"
+                aria-label={action.label}
+                title={action.label}
+                className="flex h-8 items-center gap-1.5 rounded-lg px-2 font-semibold sm:px-2.5"
                 style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
               >
-                <Users className="h-4 w-4" /> {action.label}
+                <Users className="h-4 w-4" /> <span className="hidden sm:inline">{action.label}</span>
               </button>
             )}
             <SoundToggle />
@@ -235,7 +237,7 @@ export function Conversation({
         {sharedWithClient && (
           <p
             role="note"
-            className="flex items-center gap-2 px-4 py-2 text-xs font-semibold"
+            className="flex items-center gap-2 px-3 py-2 text-xs font-semibold md:px-4"
             style={{ backgroundColor: "rgba(245, 158, 11, 0.16)", borderBottom: "1px solid rgba(245, 158, 11, 0.45)", color: "var(--app-body-text)" }}
           >
             <Eye className="h-4 w-4 shrink-0" style={{ color: "#d97706" }} aria-hidden />
@@ -255,7 +257,7 @@ export function Conversation({
             const el = e.currentTarget;
             atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           }}
-          className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+          className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-3 py-3 md:px-4"
           style={{ backgroundColor: "var(--chat-canvas)" }}
         >
           {loadError && (

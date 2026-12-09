@@ -24,6 +24,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#fd1384",
+  // En Android el teclado encoge la página en vez de tapar la caja de escribir.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({

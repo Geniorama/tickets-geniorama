@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Activity, MessageSquareReply, MessagesSquare, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { Activity, MessageSquareReply, MessagesSquare, MoreHorizontal, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { deleteChatMessage, editChatMessage, toggleChatReaction } from "@/actions/chat.actions";
 import { REACTIONS } from "@/components/ui/comment-reactions";
 import { CommentAttachmentsDisplay } from "@/components/ui/comment-attachments-input";
 import { CommentBody } from "@/components/ui/comment-body";
 import { callAction } from "@/lib/run-action";
+import { enterSends } from "@/lib/chat/keyboard";
 import { timeLabel } from "@/lib/chat/view";
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatReaction } from "@/lib/chat/types";
 import { useChat } from "@/providers/chat-provider";
@@ -58,7 +59,7 @@ function Reactions({
             aria-pressed={mine}
             aria-label={who ? `${label}: ${who}` : label}
             title={who ? `${label}: ${who}` : label}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs disabled:opacity-60"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs disabled:opacity-60 max-md:px-2.5 max-md:py-1.5"
             style={{
               border: `1px solid ${mine ? "#fd1384" : "var(--chat-divider)"}`,
               backgroundColor: mine ? "rgba(253,19,132,0.16)" : "var(--app-card-bg)",
@@ -95,6 +96,8 @@ export function Message({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [picking, setPicking] = useState(false);
+  // Solo en el móvil: las acciones van tras un botón «⋯» para no robarle ancho al mensaje
+  const [actionsOpen, setActionsOpen] = useState(false);
   const { userId } = useChat()!;
 
   function react(type: ChatReaction["type"]) {
@@ -144,7 +147,7 @@ export function Message({
           <time dateTime={message.createdAt}>{timeLabel(message.createdAt)}</time>
         </p>
       )}
-      <div className={`flex max-w-[90%] items-start gap-1.5 md:max-w-[75%] ${own ? "flex-row-reverse" : ""} ${editing ? "w-full" : ""}`}>
+      <div className={`flex max-w-[92%] items-start gap-1 max-md:flex-wrap md:max-w-[75%] md:gap-1.5 ${own ? "flex-row-reverse" : ""} ${editing ? "w-full" : ""}`}>
         <div
           className={`min-w-0 rounded-2xl px-3 py-2 text-sm [&_p:last-child]:mb-0! ${editing ? "flex-1" : ""}`}
           style={{
@@ -172,15 +175,15 @@ export function Message({
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setDraft(null);
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  if (enterSends(e)) {
                     e.preventDefault();
                     save();
                   }
                 }}
-                className="w-full rounded-lg px-3 py-2 text-sm"
+                className="w-full rounded-lg px-3 py-2 text-base md:text-sm"
                 style={{ border: "1px solid var(--app-border)", backgroundColor: "var(--app-content-bg)", color: "var(--app-body-text)" }}
               />
-              <div className="flex gap-3 text-xs">
+              <div className="flex gap-4 text-sm md:gap-3 md:text-xs">
                 <button type="button" onClick={save} disabled={isPending} className="font-semibold" style={{ color: "#fd1384" }}>
                   {isPending ? "Guardando…" : "Guardar"}
                 </button>
@@ -191,27 +194,43 @@ export function Message({
           {error && <p role="alert" className="text-xs" style={{ color: "#dc2626" }}>{error}</p>}
         </div>
         {!message.deleted && draft === null && (
-          // Visibles siempre en táctil, donde no hay «pasar por encima»
-          <div className="flex shrink-0 gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-            <button type="button" onClick={() => setPicking((v) => !v)} aria-label="Reaccionar" aria-expanded={picking} title="Reaccionar" className="rounded p-1" style={{ color: picking ? "#fd1384" : "var(--app-text-muted)" }}>
-              <SmilePlus className="h-3.5 w-3.5" />
+          <>
+            {/* En el móvil las acciones se despliegan con este botón */}
+            <button
+              type="button"
+              onClick={() => setActionsOpen((v) => !v)}
+              aria-label="Acciones del mensaje"
+              aria-expanded={actionsOpen}
+              title="Acciones"
+              className="rounded-full p-2 md:hidden"
+              style={{ color: actionsOpen ? "#fd1384" : "var(--app-text-muted)" }}
+            >
+              <MoreHorizontal className="h-4 w-4" />
             </button>
-            {canReply && (
-              <button type="button" onClick={onThread} aria-label="Responder en un hilo" title="Responder en un hilo" className="rounded p-1" style={{ color: "var(--app-text-muted)" }}>
-                <MessageSquareReply className="h-3.5 w-3.5" />
+            {/* En el ordenador, al pasar por encima; en el móvil, una fila bajo el mensaje */}
+            <div
+              className={`shrink-0 gap-1 md:flex md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 max-md:w-full max-md:gap-2 ${own ? "max-md:justify-end" : "max-md:justify-start"} ${actionsOpen ? "flex" : "hidden"}`}
+            >
+              <button type="button" onClick={() => setPicking((v) => !v)} aria-label="Reaccionar" aria-expanded={picking} title="Reaccionar" className="rounded p-1 max-md:p-2.5" style={{ color: picking ? "#fd1384" : "var(--app-text-muted)" }}>
+                <SmilePlus className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" />
               </button>
-            )}
-            {canChange && (
-              <>
-              <button type="button" onClick={() => setDraft(message.body)} aria-label="Editar" title="Editar" className="rounded p-1" style={{ color: "var(--app-text-muted)" }}>
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" onClick={remove} disabled={isPending} aria-label="Borrar" title="Borrar" className="rounded p-1" style={{ color: "var(--app-text-muted)" }}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-              </>
-            )}
-          </div>
+              {canReply && (
+                <button type="button" onClick={onThread} aria-label="Responder en un hilo" title="Responder en un hilo" className="rounded p-1 max-md:p-2.5" style={{ color: "var(--app-text-muted)" }}>
+                  <MessageSquareReply className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" />
+                </button>
+              )}
+              {canChange && (
+                <>
+                  <button type="button" onClick={() => { setDraft(message.body); setActionsOpen(false); }} aria-label="Editar" title="Editar" className="rounded p-1 max-md:p-2.5" style={{ color: "var(--app-text-muted)" }}>
+                    <Pencil className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" />
+                  </button>
+                  <button type="button" onClick={remove} disabled={isPending} aria-label="Borrar" title="Borrar" className="rounded p-1 max-md:p-2.5" style={{ color: "var(--app-text-muted)" }}>
+                    <Trash2 className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" />
+                  </button>
+                </>
+              )}
+            </div>
+          </>
         )}
       </div>
       {!message.deleted && (picking || message.reactions.length > 0) && (

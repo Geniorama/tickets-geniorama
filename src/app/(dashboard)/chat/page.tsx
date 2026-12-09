@@ -45,9 +45,12 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
     : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    // En el móvil el chat ocupa todo el ancho: se anula el padding de <main>
+    <div className="-m-4 flex h-[calc(100%+2rem)] min-h-0 flex-col md:m-0 md:h-full md:gap-3">
       {/* Solo aparece si hay algo que hacer: activarlas o, en iPhone, instalar la app */}
-      <PushToggle publicKey={VAPID_PUBLIC_KEY} compact />
+      <div className="px-3 pt-3 empty:hidden md:p-0">
+        <PushToggle publicKey={VAPID_PUBLIC_KEY} compact />
+      </div>
       <div className="min-h-0 flex-1">
     <ChatView
       channel={channel}

@@ -14,6 +14,17 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.160.0] — 2026-12-09
+
+### Chat más cómodo en el móvil
+- El chat ocupa todo el ancho de la pantalla, sin márgenes ni bordes redondeados.
+- La cabecera de cada chat se reorganiza en dos líneas y el botón de gestionar (Miembros, Clientes…) queda solo con el ícono.
+- Las acciones de un mensaje (reaccionar, responder en un hilo, editar, borrar) se despliegan con un botón «⋯» en una fila bajo el mensaje, con botones más grandes, en vez de quitarle ancho a la burbuja.
+- En el teclado del móvil, Enter salta de línea y se envía con el botón; en el ordenador sigue enviando Enter y Mayús+Enter salta de línea.
+- Los campos de escribir del chat y de sus ventanas usan 16 px en el móvil, para que iPhone no haga zoom al tocarlos.
+- En Android, el teclado ya no tapa la caja de escribir.
+- Las listas del chat no arrastran la página al llegar al final del desplazamiento.
+
 ## [1.159.0] — 2026-12-09
 
 ### App instalable en el móvil (PWA)

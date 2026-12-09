@@ -135,7 +135,7 @@ export function ChannelDialog({
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && save()}
             placeholder="Por ejemplo: Diseño"
-            className="mt-1 w-full rounded-lg px-3 py-2 text-sm font-normal"
+            className="mt-1 w-full rounded-lg px-3 py-2 text-base font-normal md:text-sm"
             style={field}
           />
         </label>}
@@ -147,7 +147,7 @@ export function ChannelDialog({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar persona…"
-            className="w-full rounded-lg px-3 py-2 text-sm"
+            className="w-full rounded-lg px-3 py-2 text-base md:text-sm"
             style={field}
           />
           <div className="max-h-60 min-h-24 overflow-y-auto rounded-lg p-1" style={{ border: "1px solid var(--chat-divider)" }}>

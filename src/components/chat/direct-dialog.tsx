@@ -58,7 +58,7 @@ export function DirectDialog({ people, onClose }: { people: { id: string; name: 
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && visible.length === 1 && !isPending && open(visible[0].id)}
           placeholder="Buscar persona…"
-          className="w-full rounded-lg px-3 py-2 text-sm"
+          className="w-full rounded-lg px-3 py-2 text-base md:text-sm"
           style={field}
         />
         <ul className="max-h-72 min-h-24 overflow-y-auto rounded-lg p-1" style={{ border: "1px solid var(--chat-divider)" }}>

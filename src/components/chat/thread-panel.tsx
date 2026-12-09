@@ -114,7 +114,7 @@ export function ThreadPanel({
       }}
     >
       <header
-        className="flex items-center justify-between gap-3 px-4 py-3.5 shadow-sm"
+        className="flex items-center justify-between gap-3 px-3 py-2.5 shadow-sm md:px-4 md:py-3.5"
         style={{ borderBottom: "1px solid var(--chat-divider)", backgroundColor: "var(--app-card-bg)" }}
       >
         <h2 className="m-0 text-base font-bold" style={{ color: "var(--app-body-text)" }}>Hilo</h2>
@@ -123,7 +123,7 @@ export function ThreadPanel({
           onClick={onClose}
           aria-label="Cerrar el hilo"
           title="Cerrar el hilo"
-          className="flex h-8 w-8 items-center justify-center rounded-lg"
+          className="flex h-9 w-9 items-center justify-center rounded-lg md:h-8 md:w-8"
           style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
         >
           <X className="h-4 w-4" />
@@ -151,7 +151,7 @@ export function ThreadPanel({
           const el = e.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-1"
+        className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-3 py-1"
         style={{ backgroundColor: "var(--chat-canvas)" }}
       >
         {loadError && (
