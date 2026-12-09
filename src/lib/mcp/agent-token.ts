@@ -80,7 +80,17 @@ export function parseAgentMcpToken(token: string): Payload | null {
  * si no es de este tipo: el llamador prueba entonces con OAuth).
  */
 export async function authenticateAgentBearer(req: Request): Promise<OAuthActor | null> {
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  // El pase va en la cabecera Authorization o, para clientes que no pueden cambiar la
+  // cabecera en cada mensaje (el nodo MCP Client de n8n solo admite credenciales
+  // fijas), en la URL: /api/mcp?pass=gnra_… Solo se acepta ese tipo de token.
+  let token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token.startsWith(AGENT_MCP_PREFIX)) {
+    try {
+      token = new URL(req.url).searchParams.get("pass")?.trim() ?? "";
+    } catch {
+      token = "";
+    }
+  }
   const payload = parseAgentMcpToken(token);
   if (!payload) return null;
 

@@ -14,6 +14,11 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.167.1] — 2026-12-09
+
+### Corregido
+- El pase MCP de GENIA para el equipo también se acepta en la URL (`/api/mcp?pass=gnra_…`). El nodo «MCP Client Tool» de n8n solo admite credenciales fijas, que no pueden leer el token de cada mensaje, y daba «Authentication failed». El webhook trae ahora `mcp.connectUrl` con el pase puesto.
+
 ## [1.167.0] — 2026-12-09
 
 ### GENIA para el equipo: acciones con el servidor MCP

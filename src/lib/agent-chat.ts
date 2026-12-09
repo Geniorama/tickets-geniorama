@@ -197,6 +197,9 @@ export async function askAgent(input: {
       apps,
       mcp: {
         url: mcpResourceUrl(),
+        // La misma URL con el pase incluido: para el nodo MCP Client de n8n, que no
+        // puede poner una cabecera distinta en cada mensaje.
+        connectUrl: `${mcpResourceUrl()}?pass=${pass.token}`,
         token: pass.token,
         expiresAt: pass.expiresAt,
         canWrite: config.key.scopes.includes("write"),

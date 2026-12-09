@@ -487,6 +487,9 @@ cuenta de servicio, el cuerpo que recibe el webhook trae, además de lo anterior
 }
 ```
 
+- **`mcp.connectUrl`** es `mcp.url` con el pase ya puesto en `?pass=`. Como la URL
+  puede quedar en registros, el pase caduca a los 30 minutos y solo vale en
+  `/api/mcp`.
 - **`mcp.token`** es un pase firmado por la plataforma, ligado a esa persona y a
   la llave del agente. Dura **30 minutos** y llega uno nuevo con cada mensaje.
   Al usarlo se vuelve a comprobar que la llave siga activa y que la persona siga
@@ -503,10 +506,12 @@ cuenta de servicio, el cuerpo que recibe el webhook trae, además de lo anterior
 **En n8n**, en la rama del equipo (un **If** sobre `{{ $json.body.audience }}`):
 
 1. Añade al **AI Agent** una herramienta **MCP Client Tool** con
-   *Endpoint* `{{ $json.body.mcp.url }}`, *Server Transport* **HTTP Streamable**
-   y *Authentication* **Header Auth** con
-   `Authorization: Bearer {{ $json.body.mcp.token }}`. Como el valor cambia con
-   cada mensaje, ponlo como expresión en la cabecera y no como credencial fija.
+   *Endpoint* `{{ $('Webhook').item.json.body.mcp.connectUrl }}`,
+   *Server Transport* **HTTP Streamable** y *Authentication* **None**. El pase
+   viaja en la propia URL (`/api/mcp?pass=gnra_…`) porque las credenciales de n8n
+   no pueden leer datos de otros nodos y el pase cambia con cada mensaje. Si tu
+   cliente sí puede cambiar la cabecera por mensaje, `Authorization: Bearer
+   {{ mcp.token }}` funciona igual.
 2. El agente descubre las herramientas solo (`list_tickets`, `create_task`,
    `add_comment`…). `whoami` le dice quién es la persona.
 3. En las instrucciones, pídele que **confirme antes de acciones que no se
