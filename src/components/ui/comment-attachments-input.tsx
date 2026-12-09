@@ -11,6 +11,12 @@ export type PendingLink = { url: string; label: string };
 export type CommentAttachment = { type: string | null; url: string; name: string | null };
 
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp)$/i;
+// Las notas de voz del chat se llaman «nota-de-voz-…»; un .webm cualquiera es video.
+const AUDIO_EXT = /(^nota-de-voz.*\.(webm|mp4)|\.(m4a|mp3|ogg|oga|wav|aac))$/i;
+
+function isAudioAttachment(a: CommentAttachment) {
+  return a.type !== "link" && Boolean(a.name && AUDIO_EXT.test(a.name));
+}
 
 /**
  * Un adjunto es imagen si su nombre o la ruta de su URL terminan en una
@@ -266,7 +272,8 @@ export function CommentAttachmentsInput({
 export function CommentAttachmentsDisplay({ attachments }: { attachments: CommentAttachment[] }) {
   if (attachments.length === 0) return null;
   const images = attachments.filter(isImageAttachment);
-  const others = attachments.filter((a) => !isImageAttachment(a));
+  const audios = attachments.filter(isAudioAttachment);
+  const others = attachments.filter((a) => !isImageAttachment(a) && !isAudioAttachment(a));
 
   return (
     <div style={{ marginTop: "0.5rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
@@ -300,6 +307,9 @@ export function CommentAttachmentsDisplay({ attachments }: { attachments: Commen
           ))}
         </div>
       )}
+      {audios.map((a, i) => (
+        <audio key={i} controls preload="metadata" src={a.url} aria-label={a.name ?? "Nota de voz"} style={{ width: "16rem", maxWidth: "100%" }} />
+      ))}
       {others.map((a, i) => (
         <a
           key={i}

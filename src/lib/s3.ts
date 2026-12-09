@@ -63,6 +63,19 @@ const ALLOWED_MIME_TYPES = [
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ];
 
+// Notas de voz: cada navegador graba en un formato (Chrome y Android en webm,
+// Safari en mp4/aac, Firefox en ogg).
+const AUDIO_MIME_TYPES = [
+  "audio/webm",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/ogg",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/x-wav",
+];
+
 const VIDEO_MIME_TYPES = new Set([
   "video/mp4",
   "video/webm",
@@ -97,8 +110,8 @@ export function validateFile(file: File): string | null {
   // servidor no rechace lo que el formulario dejó pasar.
   const limit = VIDEO_MIME_TYPES.has(file.type) ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
   if (file.size > limit) return `El archivo supera los ${formatFileSize(limit)}`;
-  if (!ALLOWED_MIME_TYPES.includes(file.type) && !isArchive(file)) {
-    return "Tipo de archivo no permitido. Solo imágenes, video, PDF, Word, Excel, PowerPoint y comprimidos (ZIP, RAR, 7Z)";
+  if (!ALLOWED_MIME_TYPES.includes(file.type) && !AUDIO_MIME_TYPES.includes(file.type) && !isArchive(file)) {
+    return "Tipo de archivo no permitido. Solo imágenes, audio, video, PDF, Word, Excel, PowerPoint y comprimidos (ZIP, RAR, 7Z)";
   }
   return null;
 }

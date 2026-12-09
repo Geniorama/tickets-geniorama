@@ -3,8 +3,8 @@
 import { FILE_RULES, formatFileSize, splitFiles } from "@/lib/file-rules";
 import { MAX_MESSAGE_FILES, MAX_MESSAGE_FILES_BYTES } from "./types";
 
-/** Un cliente adjunta lo mismo que en los comentarios de un ticket. */
-export const chatFileRule = (isClient: boolean) => (isClient ? FILE_RULES.clientComment : FILE_RULES.attachment);
+/** Lo mismo que en la ficha de un ticket (un cliente, solo lo suyo), más audio. */
+export const chatFileRule = (isClient: boolean) => (isClient ? FILE_RULES.chatClient : FILE_RULES.chat);
 
 /**
  * Añade los archivos elegidos a los que ya estaban. Los que no entran se

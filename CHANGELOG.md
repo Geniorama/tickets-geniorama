@@ -14,6 +14,18 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.161.0] — 2026-12-09
+
+### Notas de voz en el chat
+- Con la caja de mensaje vacía, el botón de enviar pasa a ser un micrófono: se pulsa, se graba (hasta 5 minutos), y se envía o se descarta desde la barra de grabación. Con texto o archivos adjuntos vuelve a ser «Enviar».
+- Las notas se reproducen en el propio mensaje. También se pueden adjuntar archivos de audio (m4a, mp3, ogg, wav, aac).
+- Los clientes pueden enviar notas de voz en los canales donde escriben.
+- Si falla el envío de una nota, queda en la lista de adjuntos para reintentarlo.
+
+### Correcciones
+- La caja de escribir, el clip y el botón de enviar quedan alineados por abajo (el campo dejaba un pequeño hueco que lo desalineaba).
+- En el móvil se oculta el botón de emojis del chat para dar más ancho al campo; el teclado del teléfono ya trae los suyos.
+
 ## [1.160.0] — 2026-12-09
 
 ### Chat más cómodo en el móvil

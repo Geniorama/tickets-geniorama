@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Paperclip, SendHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Mic, Paperclip, SendHorizontal } from "lucide-react";
 import { sendChatMessage } from "@/actions/chat.actions";
 import { MentionTextarea } from "@/components/ui/mention-textarea";
 import { useChat } from "@/providers/chat-provider";
 import { EmojiPicker } from "./emoji-picker";
 import { PendingFiles, UploadingNotice } from "./pending-files";
+import { VoiceRecorder, canRecordVoice } from "./voice-recorder";
 import { callAction, notifyActionError } from "@/lib/run-action";
 import { enterSends } from "@/lib/chat/keyboard";
 import { chatFileRule, pickChatFiles } from "@/lib/chat/files";
 import { uploadChatMessage } from "@/lib/chat/upload";
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatPerson } from "@/lib/chat/types";
 import type { RefSuggestion } from "@/lib/refs";
+
+const noSubscription = () => () => {};
 
 async function fetchRefs(channel: string, q: string): Promise<RefSuggestion[]> {
   const res = await fetch(`/api/chat/refs?${new URLSearchParams({ channel, q })}`);
@@ -55,6 +58,11 @@ export function ChatPane({
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(0);
   const [isDragging, setDragging] = useState(false);
+  // Con algo escrito o adjunto el botón es «Enviar»; sin nada, el micrófono
+  const [hasText, setHasText] = useState(false);
+  const [recording, setRecording] = useState(false);
+  // No cambia nunca: el servidor dice «no» y el navegador responde al hidratar
+  const canRecord = useSyncExternalStore(noSubscription, canRecordVoice, () => false);
   const fileInput = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   /** Para avisar por otro lado si una subida falla cuando ya se cerró la columna. */
@@ -75,22 +83,33 @@ export function ChatPane({
     // Se vacía al momento para seguir escribiendo; si falla, todo vuelve
     field.value = "";
     setFiles([]);
+    setHasText(false);
+    const sent = await deliver(body, sending);
+    if (!sent && !field.value) {
+      field.value = body;
+      setHasText(body.length > 0);
+    }
+  }
+
+  /** Envía y, si falla, devuelve los archivos a la lista para poder reintentar. */
+  async function deliver(body: string, sending: File[]): Promise<boolean> {
     setSendError(null);
     setUploading((n) => n + sending.length);
     const res = sending.length
       ? await uploadChatMessage(channel, body, sending, parentId)
       : await callAction(() => sendChatMessage(channel, body, parentId));
     setUploading((n) => n - sending.length);
-    const sent = res.message;
-    if (sent) {
-      if (isOpen.current) onSent(sent);
-    } else {
-      const error = res.error ?? "No se pudo enviar el mensaje.";
-      if (!isOpen.current) return notifyActionError(error);
+    if (res.message) {
+      if (isOpen.current) onSent(res.message);
+      return true;
+    }
+    const error = res.error ?? "No se pudo enviar el mensaje.";
+    if (!isOpen.current) notifyActionError(error);
+    else {
       setSendError(error);
       setFiles((current) => [...sending, ...current]);
-      if (!field.value) field.value = body;
     }
+    return false;
   }
 
   function addFiles(picked: File[]) {
@@ -108,6 +127,7 @@ export function ChatPane({
     const { selectionStart: start, selectionEnd: end } = field;
     if (field.value.length - (end - start) + emoji.length > MAX_MESSAGE_LENGTH) return;
     field.setRangeText(emoji, start, end, "end");
+    setHasText(field.value.trim().length > 0);
   }
 
   const carriesFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
@@ -150,6 +170,7 @@ export function ChatPane({
         <form
           ref={form}
           onSubmit={submit}
+          onInput={(e) => setHasText((e.target as HTMLTextAreaElement).value.trim().length > 0)}
           onPaste={(e) => {
             // Pegar una captura la adjunta; si además hay texto, se pega como siempre
             const pasted = Array.from(e.clipboardData.files);
@@ -157,7 +178,7 @@ export function ChatPane({
             e.preventDefault();
             addFiles(pasted);
           }}
-          className="relative flex items-end gap-1.5 md:gap-2"
+          className={`relative items-end gap-1.5 md:gap-2 ${recording ? "hidden" : "flex"}`}
         >
           <input
             ref={fileInput}
@@ -176,12 +197,15 @@ export function ChatPane({
             onClick={() => fileInput.current?.click()}
             aria-label="Adjuntar archivos"
             title={`Adjuntar archivos: ${chatFileRule(isClient).description}`}
-            className="mb-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
             style={{ border: "1px solid var(--chat-divider)", color: "var(--app-body-text)" }}
           >
             <Paperclip className="h-4 w-4" />
           </button>
-          <EmojiPicker onPick={insertEmoji} onDismiss={() => composer()?.focus()} />
+          {/* En el móvil el teclado ya trae sus emojis y el ancho hace falta */}
+          <div className="hidden md:block">
+            <EmojiPicker onPick={insertEmoji} onDismiss={() => composer()?.focus()} />
+          </div>
           <div className="min-w-0 flex-1">
             <MentionTextarea
               users={people.filter((p) => p.id !== userId)}
@@ -189,7 +213,7 @@ export function ChatPane({
               maxLength={MAX_MESSAGE_LENGTH}
               searchRefs={(q) => fetchRefs(channel, q)}
               placeholder={placeholder}
-              className="w-full resize-none rounded-lg px-3 py-2 text-base md:text-sm"
+              className="block w-full resize-none rounded-lg px-3 py-2 text-base md:text-sm"
               style={{ border: "1px solid var(--chat-divider)", backgroundColor: "var(--chat-canvas)", color: "var(--app-body-text)" }}
               onKeyDown={(e) => {
                 // Enter envía (en el ordenador); Mayús+Enter salta de línea
@@ -200,17 +224,45 @@ export function ChatPane({
               }}
             />
           </div>
-          <button
-            type="submit"
-            data-compact
-            aria-label="Enviar"
-            title="Enviar"
-            className="mb-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-            style={{ backgroundColor: "#fd1384", color: "#ffffff" }}
-          >
-            <SendHorizontal className="h-4 w-4" />
-          </button>
+          {/* Sin nada que enviar, el mismo hueco es el micrófono */}
+          {canRecord && !hasText && files.length === 0 ? (
+            <button
+              type="button"
+              data-compact
+              onClick={() => {
+                setSendError(null);
+                setRecording(true);
+              }}
+              aria-label="Grabar una nota de voz"
+              title="Grabar una nota de voz"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+              style={{ backgroundColor: "#fd1384", color: "#ffffff" }}
+            >
+              <Mic className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              data-compact
+              aria-label="Enviar"
+              title="Enviar"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+              style={{ backgroundColor: "#fd1384", color: "#ffffff" }}
+            >
+              <SendHorizontal className="h-4 w-4" />
+            </button>
+          )}
         </form>
+        {recording && (
+          <VoiceRecorder
+            onError={setSendError}
+            onCancel={() => setRecording(false)}
+            onSend={(voice) => {
+              setRecording(false);
+              void deliver("", [voice]);
+            }}
+          />
+        )}
       </div>
     </section>
   );

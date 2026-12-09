@@ -7,6 +7,9 @@ const IMAGES   = ["jpg", "jpeg", "png", "gif", "webp"];
 const VIDEO    = ["mp4", "webm", "mov", "avi"];
 const DOCS     = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx"];
 const ARCHIVES = ["zip", "rar", "7z", "tar", "gz", "tgz"];
+// Notas de voz grabadas en el chat y audios subidos. Una nota grabada en Chrome
+// o Android sale en .webm (ya está en VIDEO), en Safari en .m4a y en Firefox en .ogg.
+const AUDIO    = ["m4a", "mp3", "ogg", "oga", "wav", "aac"];
 
 export const MAX_FILE_BYTES  = 10  * 1024 * 1024; // 10 MB  (imágenes / docs / comprimidos)
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB (video)
@@ -30,6 +33,10 @@ export const FILE_RULES = {
   comment:       rule([...IMAGES, ...DOCS, ...ARCHIVES], "imágenes, PDF, Word, Excel, PowerPoint y comprimidos"),
   /** Comentarios de un cliente en un ticket. */
   clientComment: rule([...IMAGES, ...ARCHIVES], "imágenes y comprimidos"),
+  /** Chat del equipo: lo de la ficha, más audio. */
+  chat:          rule([...new Set([...IMAGES, ...VIDEO, ...DOCS, ...ARCHIVES, ...AUDIO])], "imágenes, audio, video, PDF, Word, Excel, PowerPoint y comprimidos"),
+  /** Chat con un cliente: sus adjuntos de siempre, más notas de voz. */
+  chatClient:    rule([...IMAGES, ...ARCHIVES, ...AUDIO, "webm"], "imágenes, audio y comprimidos"),
 } as const;
 
 export function formatFileSize(bytes: number) {
