@@ -18,6 +18,10 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { findClient, issueClientToken, type AgentClient } from "@/lib/api/agent";
 import { isStaff } from "@/lib/roles";
+import { getAccessibleApps } from "@/lib/access/can";
+import { issueAgentMcpToken } from "@/lib/mcp/agent-token";
+import type { Role } from "@/generated/prisma";
+import { mcpResourceUrl } from "@/lib/oauth/config";
 
 import { AGENT_CHAT_URL_KEY, AGENT_CHAT_SECRET_KEY, AGENT_CHAT_API_KEY_KEY } from "@/lib/agent-chat-keys";
 
@@ -45,7 +49,7 @@ async function agentKeys() {
       OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       user: { role: { not: "CLIENTE" } },
     },
-    select: { id: true, label: true },
+    select: { id: true, label: true, scopes: true },
     orderBy: { createdAt: "asc" },
   });
   return keys;
@@ -173,11 +177,31 @@ export async function askAgent(input: {
     history: input.history.slice(-HISTORY_LIMIT),
     sentAt,
   };
-  // El equipo no lleva `clientToken`: su identidad viaja en el cuerpo firmado y
-  // el workflow usa las herramientas del equipo (API v1 con la llave del agente).
+  // El equipo no lleva `clientToken`: su identidad viaja en el cuerpo firmado.
+  // Además recibe un pase MCP ligado a esa persona (`mcp`): el workflow lo pone
+  // como Bearer en su cliente MCP y las herramientas —tickets, tareas, CRM,
+  // facturación…— se ejecutan con los permisos de quien escribe. `apps` dice
+  // qué módulos tiene, para que el agente no ofrezca lo que no puede hacer.
   let payload: Record<string, unknown>;
   if (who.kind === "staff") {
-    payload = { ...common, audience: "staff", user: who.user };
+    const apps = await getAccessibleApps({ id: who.user.id, role: who.user.role as Role }).catch(() => []);
+    const pass = issueAgentMcpToken({
+      keyId: config.key.id,
+      userId: who.user.id,
+      write: config.key.scopes.includes("write"),
+    });
+    payload = {
+      ...common,
+      audience: "staff",
+      user: who.user,
+      apps,
+      mcp: {
+        url: mcpResourceUrl(),
+        token: pass.token,
+        expiresAt: pass.expiresAt,
+        canWrite: config.key.scopes.includes("write"),
+      },
+    };
   } else {
     const { client } = who;
     const token = issueClientToken(config.key.id, client.id);

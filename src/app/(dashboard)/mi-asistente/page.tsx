@@ -28,6 +28,7 @@ export default async function MiAsistentePage() {
         initialConversationId={state.conversationId}
         initialMessages={state.messages}
         audio={state.audio}
+        audience={state.audience}
       />
     </div>
   );

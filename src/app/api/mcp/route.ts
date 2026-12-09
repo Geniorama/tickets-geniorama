@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { buildMcpServer } from "@/lib/mcp/server";
 import { authenticateBearer } from "@/lib/oauth/server";
+import { authenticateAgentBearer } from "@/lib/mcp/agent-token";
 import { mcpResourceUrl, protectedResourceMetadataUrl } from "@/lib/oauth/config";
 import { CORS_HEADERS, preflight } from "@/lib/oauth/http";
 
@@ -17,6 +18,14 @@ import { CORS_HEADERS, preflight } from "@/lib/oauth/http";
  */
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Dos tipos de Bearer: el token OAuth de una app conectada (Claude, ChatGPT…) y el
+ * pase que GenIA entrega al agente de n8n cuando escribe alguien del equipo.
+ */
+async function authenticate(req: Request) {
+  return (await authenticateBearer(req)) ?? (await authenticateAgentBearer(req));
+}
 
 function unauthorized(hadToken: boolean) {
   const params = [`resource_metadata="${protectedResourceMetadataUrl()}"`];
@@ -41,7 +50,7 @@ function withCors(res: Response): Response {
 }
 
 export async function POST(req: Request) {
-  const actor = await authenticateBearer(req);
+  const actor = await authenticate(req);
   if (!actor) return unauthorized(/^Bearer\s+\S/i.test(req.headers.get("authorization") ?? ""));
 
   const server = await buildMcpServer(actor);
@@ -81,7 +90,7 @@ export async function POST(req: Request) {
  * autorización con un GET antes de nada.
  */
 async function methodNotAllowed(req: Request) {
-  const actor = await authenticateBearer(req);
+  const actor = await authenticate(req);
   if (!actor) return unauthorized(/^Bearer\s+\S/i.test(req.headers.get("authorization") ?? ""));
   return new Response(
     JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Método no permitido" }, id: null }),

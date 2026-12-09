@@ -21,7 +21,15 @@ export type AgentChatMessageView = {
 };
 
 export type AgentChatState =
-  | { available: true; name: string; conversationId: string | null; messages: AgentChatMessageView[]; audio: boolean }
+  | {
+      available: true;
+      name: string;
+      /** Quién escribe: el equipo (con acciones) o un cliente (solo consulta). */
+      audience: "staff" | "client";
+      conversationId: string | null;
+      messages: AgentChatMessageView[];
+      audio: boolean;
+    }
   | { available: false; name: string | null; reason: string };
 
 const MAX_MESSAGE = 2_000;
@@ -40,28 +48,31 @@ const view = (m: { id: string; role: string; content: string; kind: string; crea
 });
 
 /** ¿Puede este usuario usar el asistente ahora? `null` si sí; si no, por qué. */
-async function unavailableReason(userId: string): Promise<{ name: string | null; reason: string | null }> {
+async function unavailableReason(
+  userId: string,
+): Promise<{ name: string | null; reason: string | null; audience: "staff" | "client" }> {
   const [who, config] = await Promise.all([findAgentUser(userId), getAgentChatConfig()]);
   if (!who) {
-    return { name: null, reason: "El asistente es para los clientes y el equipo de Geniorama. Entra con tu cuenta." };
+    return { name: null, audience: "client", reason: "El asistente es para los clientes y el equipo de Geniorama. Entra con tu cuenta." };
   }
   if (who.kind === "client" && !who.agentEnabled) {
-    return { name: who.name, reason: "Tu plan no incluye el asistente. Si quieres activarlo, escríbele al equipo de Geniorama." };
+    return { name: who.name, audience: "client", reason: "Tu plan no incluye el asistente. Si quieres activarlo, escríbele al equipo de Geniorama." };
   }
   if (!config.ready) {
     return {
       name: who.name,
+      audience: who.kind,
       reason: who.kind === "staff"
         ? "El asistente aún no está configurado: un administrador debe terminarlo en Integraciones."
         : "El asistente estará disponible muy pronto: el equipo de Geniorama lo está terminando de configurar.",
     };
   }
-  return { name: who.name, reason: null };
+  return { name: who.name, audience: who.kind, reason: null };
 }
 
 /** El estado del chat al abrirlo: si está disponible y la última conversación. */
 export async function loadAgentChat(userId: string): Promise<AgentChatState> {
-  const { name, reason } = await unavailableReason(userId);
+  const { name, reason, audience } = await unavailableReason(userId);
   if (reason) return { available: false, name, reason };
 
   const last = await prisma.agentChatMessage.findFirst({
@@ -78,6 +89,7 @@ export async function loadAgentChat(userId: string): Promise<AgentChatState> {
   return {
     available: true,
     name: name ?? "",
+    audience,
     conversationId: last?.conversationId ?? null,
     messages: messages.reverse().map(view),
     audio: audioTranscriptionAvailable(),

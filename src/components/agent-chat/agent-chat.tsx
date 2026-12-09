@@ -17,6 +17,15 @@ const SUGGESTIONS = [
   "¿Tengo facturas pendientes?",
 ];
 
+/** Al equipo no se le ofrece consultar «su plan»: GENIA le sirve para trabajar. */
+const STAFF_SUGGESTIONS = [
+  "¿Qué tengo pendiente hoy?",
+  "Muéstrame mis tareas vencidas",
+  "¿Qué tickets llevan días sin movimiento?",
+  "Ayúdame a crear una tarea",
+  "Ayúdame a abrir un ticket para un cliente",
+];
+
 /**
  * La ventana de chat con el asistente de Geniorama. Quien responde es el
  * agente de n8n (ver `src/lib/agent-chat.ts`); aquí solo se conversa.
@@ -42,6 +51,7 @@ export function AgentChat({
   send: sendMessage = sendAgentChatMessage,
   sendAudio = sendAudioWithSession,
   audio = false,
+  audience = "client",
   height = "calc(100dvh - 11rem)",
   rounded = true,
   headerActions,
@@ -53,6 +63,8 @@ export function AgentChat({
   sendAudio?: (conversationId: string | null, audio: Blob) => Promise<SendResult>;
   /** Ofrecer notas de voz (la transcripción está configurada en el servidor). */
   audio?: boolean;
+  /** El equipo trabaja con GENIA (consultas y acciones); un cliente consulta lo suyo. */
+  audience?: "staff" | "client";
   height?: string;
   /** Borde y esquinas redondeadas; el widget los pone por fuera. */
   rounded?: boolean;
@@ -172,11 +184,12 @@ export function AgentChat({
           <div style={{ maxWidth: "28rem", margin: "1.5rem auto 0", textAlign: "center" }}>
             <p style={{ margin: 0, fontWeight: 600, color: "var(--app-body-text)" }}>{userName.trim() ? `Hola, ${userName.trim().split(" ")[0]}` : "Hola"}</p>
             <p style={{ margin: "0.25rem 0 1.25rem", fontSize: "0.875rem", color: "var(--app-text-muted)", lineHeight: 1.55 }}>
-              Soy GENIA, el asistente de Geniorama. Pregúntame por tus tickets, proyectos, horas del plan, sitios o facturas. Si hace falta, abro un
-              ticket para el equipo.
+              {audience === "staff"
+                ? "Soy GENIA. Pídeme consultas y acciones sobre tickets, tareas, proyectos, comentarios, CRM, facturación o infraestructura. Trabajo con tus mismos permisos: solo veo y hago lo que tú puedes."
+                : "Soy GENIA, el asistente de Geniorama. Pregúntame por tus tickets, proyectos, horas del plan, sitios o facturas. Si hace falta, abro un ticket para el equipo."}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-              {SUGGESTIONS.map((s) => (
+              {(audience === "staff" ? STAFF_SUGGESTIONS : SUGGESTIONS).map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -197,7 +210,7 @@ export function AgentChat({
         {isPending && (
           <div style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "var(--app-text-muted)", padding: "0.625rem 1rem", borderRadius: "1rem", border: "1px solid var(--app-border)", backgroundColor: "var(--app-content-bg)" }}>
             <span style={{ width: "0.875rem", height: "0.875rem", border: "2px solid var(--app-border)", borderTopColor: ACCENT, borderRadius: "9999px", animation: "spin 1s linear infinite" }} />
-            {pendingAudio ? "Escuchando tu nota de voz…" : "Revisando tu información…"}
+            {pendingAudio ? "Escuchando tu nota de voz…" : audience === "staff" ? "Trabajando en ello…" : "Revisando tu información…"}
           </div>
         )}
 

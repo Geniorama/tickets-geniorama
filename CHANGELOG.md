@@ -14,6 +14,14 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.167.0] — 2026-12-09
+
+### GENIA para el equipo: acciones con el servidor MCP
+- Cuando escribe alguien del equipo, GENIA entrega ahora al agente de n8n un **pase MCP** firmado y ligado a esa persona (`mcp.token`, 30 minutos, uno nuevo con cada mensaje), junto con la URL del servidor MCP, los módulos que tiene (`apps`) y si puede escribir (`mcp.canWrite`). El agente puede usar así las herramientas de tickets, tareas, comentarios, CRM, facturación, infraestructura y administración **con los permisos de quien le escribe**, no con los de una cuenta de servicio.
+- `/api/mcp` acepta ese pase además de los tokens OAuth de Claude y ChatGPT. Al usarlo se comprueba otra vez que la llave del agente y la persona sigan activas, y que la persona sea del equipo: un cliente nunca puede usarlo. Quitarle el permiso «Escritura» a la llave deja a GENIA solo en consulta.
+- La ventana de GENIA habla distinto al equipo: otro saludo, sugerencias de trabajo (pendientes de hoy, tareas vencidas, tickets sin movimiento, crear una tarea o un ticket) y «Trabajando en ello…» mientras responde.
+- La guía de integraciones (`docs/hooks-y-api.md`) explica cómo conectar el nodo «MCP Client Tool» de n8n.
+
 ## [1.166.0] — 2026-12-09
 
 ### Instalar la app desde el móvil

@@ -462,6 +462,63 @@ mandar hasta 30 mensajes cada 10 minutos. Si el cliente ve «respondió vacío»
 abre la ejecución en n8n y mira la salida del nodo **Responder**: tiene que
 traer `reply` con texto.
 
+### GENIA para el equipo: acciones con el servidor MCP
+
+Cuando escribe alguien **del equipo** (Administrador o Colaborador), GENIA no se
+limita a consultar: el agente puede *hacer* cosas —crear o actualizar tickets y
+tareas, comentar, y con los módulos que la persona tenga, mover oportunidades
+del CRM, cobros o servicios— usando el **servidor MCP** de la plataforma
+(`/api/mcp`), el mismo que usan Claude o ChatGPT.
+
+Para que lo haga **con los permisos de quien escribe** y no con los de una
+cuenta de servicio, el cuerpo que recibe el webhook trae, además de lo anterior:
+
+```json
+{
+  "audience": "staff",
+  "user": { "id": "…", "name": "Luis Gómez", "email": "luis@geniorama.co", "role": "COLABORADOR" },
+  "apps": ["TICKETS", "PROYECTOS", "CRM"],
+  "mcp": {
+    "url": "https://app.geniorama.co/api/mcp",
+    "token": "gnra_…",
+    "expiresAt": "2026-12-09T16:30:00.000Z",
+    "canWrite": true
+  }
+}
+```
+
+- **`mcp.token`** es un pase firmado por la plataforma, ligado a esa persona y a
+  la llave del agente. Dura **30 minutos** y llega uno nuevo con cada mensaje.
+  Al usarlo se vuelve a comprobar que la llave siga activa y que la persona siga
+  activa y sea del equipo: desactivar cualquiera de las dos lo corta al instante.
+  Un cliente nunca recibe este pase.
+- **`mcp.canWrite`** sale de la llave del agente: solo es `true` si tiene el
+  permiso **Escritura**. Es el interruptor para dejar a GENIA en solo consulta
+  (quítale «Escritura» a la llave en *Llaves de API*). Aunque el pase diga que
+  puede escribir, manda lo que la llave tenga en ese momento.
+- **`apps`** son los módulos que la persona tiene. El servidor MCP solo ofrece
+  las herramientas de CRM, Facturación, Infraestructura o Administración a quien
+  tiene ese módulo; la lista sirve para que el agente no proponga lo que no puede.
+
+**En n8n**, en la rama del equipo (un **If** sobre `{{ $json.body.audience }}`):
+
+1. Añade al **AI Agent** una herramienta **MCP Client Tool** con
+   *Endpoint* `{{ $json.body.mcp.url }}`, *Server Transport* **HTTP Streamable**
+   y *Authentication* **Header Auth** con
+   `Authorization: Bearer {{ $json.body.mcp.token }}`. Como el valor cambia con
+   cada mensaje, ponlo como expresión en la cabecera y no como credencial fija.
+2. El agente descubre las herramientas solo (`list_tickets`, `create_task`,
+   `add_comment`…). `whoami` le dice quién es la persona.
+3. En las instrucciones, pídele que **confirme antes de acciones que no se
+   deshacen** (cerrar o anular un ticket, borrar, cambiar importes) y que cuente
+   al final qué hizo, con el enlace o el id.
+
+Lo que se hace por esta vía queda a nombre de la persona, con los mismos avisos,
+hooks y notas internas de siempre: es el servidor MCP normal, no una puerta
+nueva. En el chat de la plataforma, al equipo se le ofrecen sugerencias de
+trabajo (pendientes de hoy, tareas vencidas, crear una tarea o un ticket) en
+vez de las del cliente.
+
 ### Notas de voz
 
 En el chat (página, botón flotante y widget) el micrófono reemplaza al botón de

@@ -176,6 +176,7 @@ export function EmbedChat() {
           send={send}
           sendAudio={sendAudio}
           audio={phase.state.audio}
+          audience={phase.state.audience}
           height="100%"
           rounded={false}
           headerActions={
