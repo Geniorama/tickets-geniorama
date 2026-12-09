@@ -181,6 +181,16 @@ export function ChatProvider({
     setChannels((list) => list?.map((c) => (c.channel === channel ? { ...c, unread: 0 } : c)) ?? list);
   }, []);
 
+  // El número también va en el ícono de la app instalada. Mientras la lista no
+  // ha cargado no se toca: pondría a cero un badge que el service worker acaba
+  // de encender con un aviso.
+  const badge = enabled && channels ? channels.reduce((sum, c) => sum + pendingIn(c), 0) : null;
+  useEffect(() => {
+    if (badge === null || !("setAppBadge" in navigator)) return;
+    if (badge > 0) void navigator.setAppBadge(badge).catch(() => {});
+    else void navigator.clearAppBadge().catch(() => {});
+  }, [badge]);
+
   const value = useMemo<ChatContextValue>(
     () => ({
       userId,

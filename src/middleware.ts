@@ -26,6 +26,8 @@ export const config = {
     // de sesión, así que si el middleware lo redirige al login el navegador no
     // llega a registrarlo y las notificaciones push no se activan nunca.
     // No expone nada: solo escucha avisos, no lee datos.
-    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|.*\\.png$|api/logout|api/cron|api/integrations|api/v1|api/embed|api/oauth|api/mcp|\\.well-known|swagger-ui).*)",
+    // Igual el manifest: el navegador lo pide sin cookies y, redirigido al login,
+    // la app no se puede instalar.
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.png$|api/logout|api/cron|api/integrations|api/v1|api/embed|api/oauth|api/mcp|\\.well-known|swagger-ui).*)",
   ],
 };

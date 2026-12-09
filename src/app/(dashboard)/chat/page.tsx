@@ -6,6 +6,8 @@ import { listChannels } from "@/lib/chat/queries";
 import { GENERAL_CHANNEL, isDirectChannel, isProjectChannel, isStoredChannel } from "@/lib/chat/types";
 import { isStaff } from "@/lib/roles";
 import { ChatView } from "@/components/chat/chat-view";
+import { PushToggle } from "@/components/settings/push-toggle";
+import { VAPID_PUBLIC_KEY } from "@/lib/push/config";
 
 export const metadata = { title: "Chat" };
 
@@ -43,6 +45,10 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
     : null;
 
   return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      {/* Solo aparece si hay algo que hacer: activarlas o, en iPhone, instalar la app */}
+      <PushToggle publicKey={VAPID_PUBLIC_KEY} compact />
+      <div className="min-h-0 flex-1">
     <ChatView
       channel={channel}
       channelName={partner?.user.name ?? stored?.project?.name ?? stored?.name ?? project?.name ?? "General"}
@@ -52,5 +58,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
       teammates={teammates}
       threadId={threadId ?? null}
     />
+      </div>
+    </div>
   );
 }

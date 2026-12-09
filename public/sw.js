@@ -50,6 +50,9 @@ self.addEventListener("push", (event) => {
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((ventanas) => {
         const delante = ventanas.some((ventana) => ventana.focused);
+        // Con la app cerrada no hay nadie que cuente: se enciende el badge sin
+        // número y, al abrirla, el chat lo sustituye por el real.
+        if (!delante && self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => {});
         return self.registration.showNotification(titulo, { ...opciones, renotify: true, silent: delante });
       }),
   );

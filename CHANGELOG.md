@@ -14,6 +14,16 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.159.0] — 2026-12-09
+
+### App instalable en el móvil (PWA)
+- Geniorama Tickets se puede instalar en Android y en iPhone/iPad como una app, con su ícono y sin la barra del navegador. Abre directamente en el chat.
+- En iPhone y iPad, el interruptor de notificaciones de «Perfil» explica los pasos (Compartir → Agregar a pantalla de inicio) en lugar de decir que no hay soporte. Requiere iOS 16.4 o superior.
+- Los enlaces de las notificaciones se abren dentro de la app instalada.
+- En el chat aparece un aviso para activar las notificaciones (o, en iPhone, para instalar la app) mientras haya algo que hacer. «Ahora no» lo oculta en ese navegador; si ya están activas, bloqueadas o sin soporte no sale.
+- El ícono de la app instalada muestra el número de mensajes pendientes del chat. Con la app cerrada, un aviso del chat enciende el indicador sin número y al abrirla se actualiza al real.
+- Nuevos íconos a partir del logo: 512 px, adaptable de Android y el de pantalla de inicio de Apple. La barra del navegador del móvil toma el color de la marca.
+
 ## [1.158.0] — 2026-12-04
 
 ### Mensajes pendientes y sonido en el chat

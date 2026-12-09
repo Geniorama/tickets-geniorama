@@ -19,6 +19,7 @@ import { callAction, fireAction } from "@/lib/run-action";
 
 type Estado =
   | "cargando"
+  | "instalar-ios"      // iPhone/iPad: el push solo existe con la app añadida a la pantalla de inicio
   | "no-soportado"      // el navegador no tiene push (Safari viejo, modo privado…)
   | "sin-configurar"    // faltan las claves VAPID en el servidor
   | "bloqueado"         // la persona dijo que no; el navegador no vuelve a preguntar
@@ -33,15 +34,38 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
-export function PushToggle({ publicKey }: { publicKey: string }) {
+/** iPhone y iPad (los iPad modernos se presentan como Mac con pantalla táctil). */
+function esIOS(): boolean {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/** Abierta desde el ícono de la pantalla de inicio, no desde el navegador. */
+function instalada(): boolean {
+  return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+}
+
+const DESCARTADO = "push-banner-descartado";
+
+export function PushToggle({ publicKey, compact = false }: { publicKey: string; compact?: boolean }) {
   const [estado, setEstado] = useState<Estado>("cargando");
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Solo en el modo compacto: quien dice «ahora no» no lo vuelve a ver en este
+  // navegador. Empieza en true para que no parpadee antes de leer el almacenamiento.
+  const [descartado, setDescartado] = useState(true);
+  useEffect(() => {
+    try { setDescartado(localStorage.getItem(DESCARTADO) === "1"); } catch { setDescartado(false); }
+  }, []);
 
   const revisar = useCallback(async () => {
     if (!publicKey) return setEstado("sin-configurar");
     if (typeof window === "undefined") return;
+    // En iOS el push solo existe con la web instalada; en una pestaña de Safari
+    // ni siquiera aparece PushManager. Se distingue de «no soportado» para poder
+    // explicar qué hacer en vez de dar el tema por perdido.
+    if (esIOS() && !instalada()) return setEstado("instalar-ios");
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
       return setEstado("no-soportado");
     }
@@ -186,7 +210,8 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
 
   const explicacion: Record<Estado, string> = {
     cargando: "Comprobando…",
-    "no-soportado": "Este navegador no admite notificaciones push. En iPhone hay que añadir la app a la pantalla de inicio primero.",
+    "instalar-ios": "En iPhone y iPad las notificaciones solo funcionan con la app instalada. En Safari pulsa Compartir, elige «Agregar a pantalla de inicio» y abre Geniorama desde su ícono. Después vuelve aquí para activarlas. Requiere iOS 16.4 o superior.",
+    "no-soportado": "Este navegador no admite notificaciones push. En iPhone y iPad usa Safari y añade la app a la pantalla de inicio; en Android, Chrome.",
     "sin-configurar": "Falta configurar las notificaciones push en el servidor. Avisa a un administrador.",
     bloqueado: "Las bloqueaste en este navegador. Para activarlas hay que permitirlas en los ajustes del sitio, junto a la barra de direcciones.",
     activo: "Activadas en este dispositivo. Recibirás aquí los mismos avisos que ves en la campana.",
@@ -194,6 +219,10 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
   };
 
   const puedeActuar = estado === "activo" || estado === "inactivo";
+
+  // En el chat solo molesta cuando hay algo que hacer: activarlas o, en iPhone,
+  // instalar la app. Si ya están activas, bloqueadas o sin soporte, no aparece.
+  if (compact && (descartado || (estado !== "inactivo" && estado !== "instalar-ios"))) return null;
 
   return (
     <div
@@ -218,8 +247,9 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
       {aviso && <p style={{ fontSize: "0.8125rem", color: "#16a34a", marginBottom: "0.75rem" }}>{aviso}</p>}
       {error && <p style={{ fontSize: "0.8125rem", color: "var(--tone-red-fg)", marginBottom: "0.75rem" }}>{error}</p>}
 
-      {puedeActuar && (
+      {(puedeActuar || compact) && (
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          {puedeActuar && (
           <button
             type="button"
             onClick={estado === "activo" ? desactivar : activar}
@@ -237,8 +267,22 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
             {ocupado && <Loader2 style={{ width: "0.9rem", height: "0.9rem" }} />}
             {estado === "activo" ? "Desactivar" : "Activar notificaciones"}
           </button>
+          )}
 
-          {estado === "activo" && (
+          {compact && (
+            <button
+              type="button"
+              onClick={() => {
+                try { localStorage.setItem(DESCARTADO, "1"); } catch {}
+                setDescartado(true);
+              }}
+              style={{ padding: "0.5rem 0.9rem", borderRadius: "0.5rem", border: "none", background: "none", fontSize: "0.875rem", color: "var(--app-text-muted)", cursor: "pointer" }}
+            >
+              Ahora no
+            </button>
+          )}
+
+          {estado === "activo" && !compact && (
             <button
               type="button"
               onClick={probar}

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import { ThemeProvider } from "@/providers/theme-provider";
@@ -17,6 +17,13 @@ export const metadata: Metadata = {
     template: "%s — Geniorama Tickets",
   },
   description: "Sistema de tickets Geniorama",
+  // iOS ignora el manifest para el ícono y el modo app: necesita estas etiquetas.
+  icons: { apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Geniorama", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#fd1384",
 };
 
 export default function RootLayout({
