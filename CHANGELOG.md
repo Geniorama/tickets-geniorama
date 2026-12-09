@@ -14,6 +14,14 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.169.0] — 2026-12-09
+
+### Chat: capturas, GIFs y reacciones con pulsación larga
+- **Capturas de pantalla:** al pegar una captura en la caja del chat (o de un hilo) aparece en miniatura antes de enviarla, con un nombre con fecha y hora (`captura-2026-12-09-114500.png`), y se puede ampliar con un toque para revisarla. Se quita con la X de la esquina.
+- **Ampliar imágenes:** las imágenes de los mensajes se ven más grandes y, al pulsarlas, se abren sobre la app con el fondo oscurecido, con flechas si el mensaje trae varias, botón de descarga y cierre con la X, con Escape o pulsando fuera.
+- **GIFs:** nuevo botón «GIF» junto a adjuntar. Muestra los populares, busca por texto y envía el elegido como mensaje propio. Las búsquedas pasan por el servidor (la clave no sale al navegador). Requiere la variable `GIPHY_API_KEY`; sin ella el panel avisa de que no está activado.
+- **Reaccionar en el móvil:** al mantener pulsado un mensaje se abren las reacciones (con una vibración breve); tocar fuera las cierra. El menú del navegador ya no tapa las reacciones y el texto de los mensajes no se selecciona por accidente en el móvil: para copiarlo hay un nuevo botón «Copiar texto» en las acciones del mensaje.
+
 ## [1.168.0] — 2026-12-09
 
 ### GENIA para el equipo en una ventana grande

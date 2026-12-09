@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Activity, MessageSquareReply, MessagesSquare, MoreHorizontal, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Activity, Check, Copy, MessageSquareReply, MessagesSquare, MoreHorizontal, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { deleteChatMessage, editChatMessage, toggleChatReaction } from "@/actions/chat.actions";
 import { REACTIONS } from "@/components/ui/comment-reactions";
 import { CommentAttachmentsDisplay } from "@/components/ui/comment-attachments-input";
@@ -98,7 +98,57 @@ export function Message({
   const [picking, setPicking] = useState(false);
   // Solo en el móvil: las acciones van tras un botón «⋯» para no robarle ancho al mensaje
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const { userId } = useChat()!;
+  const article = useRef<HTMLElement>(null);
+  const pressTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pressFrom = useRef<{ x: number; y: number } | null>(null);
+
+  // Con las reacciones abiertas, tocar fuera las cierra
+  useEffect(() => {
+    if (!picking) return;
+    function onPointerDown(e: PointerEvent) {
+      if (!article.current?.contains(e.target as Node)) setPicking(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [picking]);
+  useEffect(() => () => clearTimeout(pressTimer.current), []);
+
+  /** Mantener pulsado el mensaje (móvil) abre las reacciones, como en WhatsApp o Slack. */
+  const longPress = {
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      pressFrom.current = { x: t.clientX, y: t.clientY };
+      clearTimeout(pressTimer.current);
+      pressTimer.current = setTimeout(() => {
+        navigator.vibrate?.(12);
+        setPicking(true);
+      }, 450);
+    },
+    // Si el dedo se mueve es un desplazamiento, no una pulsación larga
+    onTouchMove: (e: React.TouchEvent) => {
+      const from = pressFrom.current;
+      const t = e.touches[0];
+      if (from && Math.hypot(t.clientX - from.x, t.clientY - from.y) > 10) clearTimeout(pressTimer.current);
+    },
+    onTouchEnd: () => clearTimeout(pressTimer.current),
+    onTouchCancel: () => clearTimeout(pressTimer.current),
+    // El menú del navegador (copiar, compartir…) taparía las reacciones
+    onContextMenu: (e: React.MouseEvent) => {
+      if (window.matchMedia("(pointer: coarse)").matches) e.preventDefault();
+    },
+  };
+
+  async function copyText() {
+    try {
+      await navigator.clipboard.writeText(message.body);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError("No se pudo copiar el texto.");
+    }
+  }
 
   function react(type: ChatReaction["type"]) {
     setPicking(false);
@@ -136,7 +186,7 @@ export function Message({
 
   // Lo propio a la derecha, lo de los demás a la izquierda
   return (
-    <article className={`group flex flex-col ${own ? "items-end" : "items-start"} ${grouped ? "mt-0.5" : "mt-3"}`}>
+    <article ref={article} className={`group flex flex-col ${own ? "items-end" : "items-start"} ${grouped ? "mt-0.5" : "mt-3"}`}>
       {!grouped && (
         <p className="mb-0.5 px-1 text-xs" style={{ color: "var(--app-text-muted)" }}>
           {/* El nombre propio sobra a la vista, pero un lector de pantalla sí lo necesita */}
@@ -149,8 +199,10 @@ export function Message({
       )}
       <div className={`flex max-w-[92%] items-start gap-1 max-md:flex-wrap md:max-w-[75%] md:gap-1.5 ${own ? "flex-row-reverse" : ""} ${editing ? "w-full" : ""}`}>
         <div
-          className={`min-w-0 rounded-2xl px-3 py-2 text-sm [&_p:last-child]:mb-0! ${editing ? "flex-1" : ""}`}
+          {...(editing || message.deleted ? {} : longPress)}
+          className={`min-w-0 rounded-2xl px-3 py-2 text-sm [&_p:last-child]:mb-0! ${editing ? "flex-1" : "max-md:select-none"}`}
           style={{
+            WebkitTouchCallout: "none",
             color: "var(--app-body-text)",
             backgroundColor: own ? "var(--chat-own-bg)" : "var(--app-card-bg)",
             border: `1px solid ${own ? "var(--chat-own-bd)" : "var(--chat-divider)"}`,
@@ -161,7 +213,7 @@ export function Message({
           ) : draft === null ? (
             <>
               {message.body && <CommentBody body={message.body} />}
-              <CommentAttachmentsDisplay attachments={message.attachments} />
+              <CommentAttachmentsDisplay attachments={message.attachments} zoom />
               {message.editedAt && <span className="text-[0.6875rem]" style={{ color: "var(--app-text-muted)" }}>(editado)</span>}
             </>
           ) : (
@@ -214,6 +266,11 @@ export function Message({
               <button type="button" onClick={() => setPicking((v) => !v)} aria-label="Reaccionar" aria-expanded={picking} title="Reaccionar" className="rounded p-1 max-md:p-2.5" style={{ color: picking ? "#fd1384" : "var(--app-text-muted)" }}>
                 <SmilePlus className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" />
               </button>
+              {message.body && (
+                <button type="button" onClick={() => void copyText()} aria-label="Copiar texto" title="Copiar texto" className="rounded p-1 max-md:p-2.5" style={{ color: copied ? "#16a34a" : "var(--app-text-muted)" }}>
+                  {copied ? <Check className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" /> : <Copy className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" />}
+                </button>
+              )}
               {canReply && (
                 <button type="button" onClick={onThread} aria-label="Responder en un hilo" title="Responder en un hilo" className="rounded p-1 max-md:p-2.5" style={{ color: "var(--app-text-muted)" }}>
                   <MessageSquareReply className="h-3.5 w-3.5 max-md:h-5 max-md:w-5" />

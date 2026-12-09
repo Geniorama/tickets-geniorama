@@ -6,11 +6,12 @@ import { sendChatMessage } from "@/actions/chat.actions";
 import { MentionTextarea } from "@/components/ui/mention-textarea";
 import { useChat } from "@/providers/chat-provider";
 import { EmojiPicker } from "./emoji-picker";
+import { GifPicker, type GifResult } from "./gif-picker";
 import { PendingFiles, UploadingNotice } from "./pending-files";
 import { VoiceRecorder, canRecordVoice } from "./voice-recorder";
 import { callAction, notifyActionError } from "@/lib/run-action";
 import { enterSends } from "@/lib/chat/keyboard";
-import { chatFileRule, pickChatFiles } from "@/lib/chat/files";
+import { chatFileRule, nameScreenshots, pickChatFiles } from "@/lib/chat/files";
 import { uploadChatMessage } from "@/lib/chat/upload";
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatPerson } from "@/lib/chat/types";
 import type { RefSuggestion } from "@/lib/refs";
@@ -112,6 +113,19 @@ export function ChatPane({
     return false;
   }
 
+  /** Un GIF elegido se envía solo, como mensaje propio; si no se puede bajar, se avisa. */
+  async function sendGif(gif: GifResult) {
+    setSendError(null);
+    try {
+      const res = await fetch(gif.url);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      await deliver("", [new File([blob], `gif-${gif.id}.gif`, { type: "image/gif" })]);
+    } catch {
+      setSendError("No se pudo cargar ese GIF. Prueba con otro.");
+    }
+  }
+
   function addFiles(picked: File[]) {
     const next = pickChatFiles(files, picked, isClient);
     setFiles(next.files);
@@ -176,7 +190,7 @@ export function ChatPane({
             const pasted = Array.from(e.clipboardData.files);
             if (pasted.length === 0 || e.clipboardData.getData("text/plain")) return;
             e.preventDefault();
-            addFiles(pasted);
+            addFiles(nameScreenshots(pasted));
           }}
           className={`relative items-end gap-1.5 md:gap-2 ${recording ? "hidden" : "flex"}`}
         >
@@ -202,6 +216,7 @@ export function ChatPane({
           >
             <Paperclip className="h-4 w-4" />
           </button>
+          <GifPicker onPick={(g) => void sendGif(g)} disabled={uploading > 0} />
           {/* En el móvil el teclado ya trae sus emojis y el ancho hace falta */}
           <div className="hidden md:block">
             <EmojiPicker onPick={insertEmoji} onDismiss={() => composer()?.focus()} />

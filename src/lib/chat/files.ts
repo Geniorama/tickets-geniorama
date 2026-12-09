@@ -26,3 +26,20 @@ export function pickChatFiles(current: File[], picked: File[], isClient: boolean
   }
   return { files, errors };
 }
+
+const GENERIC_IMAGE_NAME = /^(image|imagen|captura|screenshot|unnamed)?\.?(png|jpe?g|gif|webp)?$/i;
+
+/**
+ * Una captura pegada llega como «image.png», siempre igual: se le pone nombre
+ * con la fecha y la hora para distinguirla en la lista y en lo que se descarga.
+ */
+export function nameScreenshots(files: File[]): File[] {
+  const now = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+  return files.map((f, i) => {
+    if (!f.type.startsWith("image/") || !GENERIC_IMAGE_NAME.test(f.name)) return f;
+    const ext = f.type === "image/jpeg" ? "jpg" : (f.type.split("/")[1] ?? "png").replace("+xml", "");
+    return new File([f], `captura-${stamp}${files.length > 1 ? `-${i + 1}` : ""}.${ext}`, { type: f.type, lastModified: f.lastModified });
+  });
+}

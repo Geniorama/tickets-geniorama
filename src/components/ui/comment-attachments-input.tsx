@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link2, Paperclip, ExternalLink, FileText, X } from "lucide-react";
 import { formatFileSize, splitFiles, MAX_FILE_BYTES, type FileRule } from "@/lib/file-rules";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 
 const ACCENT = "#fd1384";
 
@@ -269,7 +270,12 @@ export function CommentAttachmentsInput({
 }
 
 /** Muestra los adjuntos de un comentario: imágenes como miniaturas, el resto como enlaces. */
-export function CommentAttachmentsDisplay({ attachments }: { attachments: CommentAttachment[] }) {
+/**
+ * `zoom`: las imágenes se ven más grandes y, al pulsarlas, se amplían sobre la
+ * app (con flechas si hay varias) en vez de abrirse en otra pestaña. Lo usa el chat.
+ */
+export function CommentAttachmentsDisplay({ attachments, zoom = false }: { attachments: CommentAttachment[]; zoom?: boolean }) {
+  const [viewing, setViewing] = useState<number | null>(null);
   if (attachments.length === 0) return null;
   const images = attachments.filter(isImageAttachment);
   const audios = attachments.filter(isAudioAttachment);
@@ -277,7 +283,41 @@ export function CommentAttachmentsDisplay({ attachments }: { attachments: Commen
 
   return (
     <div style={{ marginTop: "0.5rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-      {images.length > 0 && (
+      {zoom && viewing !== null && (
+        <ImageLightbox images={images.map((a) => ({ src: a.url, name: a.name }))} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+      )}
+      {zoom && images.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+          {images.map((a, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setViewing(i)}
+              title={a.name ?? "Ampliar imagen"}
+              aria-label={`Ampliar ${a.name ?? "imagen"}`}
+              style={{
+                display: "block",
+                padding: 0,
+                maxWidth: "100%",
+                borderRadius: "0.625rem",
+                overflow: "hidden",
+                border: "1px solid var(--app-border)",
+                backgroundColor: "var(--app-card-bg)",
+                cursor: "zoom-in",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- URLs de R2 (a veces presignadas), fuera de next/image */}
+              <img
+                src={a.url}
+                alt={a.name ?? "Imagen adjunta"}
+                loading="lazy"
+                style={{ display: "block", maxWidth: "100%", maxHeight: images.length > 1 ? "9rem" : "16rem", width: "auto", height: "auto" }}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+      {!zoom && images.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
           {images.map((a, i) => (
             <a
