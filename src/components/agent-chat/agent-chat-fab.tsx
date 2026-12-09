@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { X, Maximize2, Loader2 } from "lucide-react";
 import { GenieIcon } from "@/components/ui/genie-icon";
 import { getMyAgentChat, type AgentChatState } from "@/actions/agent-chat.actions";
@@ -29,13 +29,26 @@ const iconButton: React.CSSProperties = {
  * que abre el chat en un panel. La conversación es la misma que la de
  * `/mi-asistente`; se carga al abrirlo la primera vez y se vuelve a cargar si
  * se cierra y se abre, por si se siguió en otra pestaña.
+ *
+ * `large` (el equipo): en vez de un panel pequeño en la esquina, una ventana
+ * grande centrada sobre la app, con el fondo atenuado, como un chat de Claude.
  */
-export function AgentChatFab() {
+export function AgentChatFab({ large = false }: { large?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<AgentChatState | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [isLoading, startLoad] = useTransition();
+
+  // Escape cierra la ventana grande
+  useEffect(() => {
+    if (!open || !large) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, large]);
 
   // En el chat del equipo el botón taparía el de enviar
   if (pathname === "/chat" || pathname === "/mi-asistente" || pathname.startsWith("/mi-asistente/")) return null;
@@ -56,26 +69,54 @@ export function AgentChatFab() {
 
   return (
     <>
+      {open && large && (
+        <div
+          aria-hidden
+          className="no-print"
+          onClick={() => setOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 9190, backgroundColor: "rgba(15,15,25,0.55)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }}
+        />
+      )}
       {open && (
         <div
           role="dialog"
+          aria-modal={large || undefined}
           aria-label="GENIA"
           className="no-print"
-          style={{
-            position: "fixed",
-            right: "1rem",
-            bottom: "5.5rem",
-            zIndex: 9200,
-            width: "min(26rem, calc(100vw - 2rem))",
-            height: "min(38rem, calc(100dvh - 7.5rem))",
-            display: "flex",
-            flexDirection: "column",
-            borderRadius: "1rem",
-            border: "1px solid var(--app-border)",
-            backgroundColor: "var(--app-card-bg)",
-            boxShadow: "0 24px 48px rgba(0,0,0,0.18)",
-            overflow: "hidden",
-          }}
+          style={
+            large
+              ? {
+                  position: "fixed",
+                  top: "50%",
+                  left: "50%",
+                  transform: "translate(-50%, -50%)",
+                  zIndex: 9200,
+                  width: "min(56rem, calc(100vw - 1.5rem))",
+                  height: "min(50rem, calc(100dvh - 1.5rem))",
+                  display: "flex",
+                  flexDirection: "column",
+                  borderRadius: "1rem",
+                  border: "1px solid var(--app-border)",
+                  backgroundColor: "var(--app-card-bg)",
+                  boxShadow: "0 32px 80px rgba(0,0,0,0.35)",
+                  overflow: "hidden",
+                }
+              : {
+                  position: "fixed",
+                  right: "1rem",
+                  bottom: "5.5rem",
+                  zIndex: 9200,
+                  width: "min(26rem, calc(100vw - 2rem))",
+                  height: "min(38rem, calc(100dvh - 7.5rem))",
+                  display: "flex",
+                  flexDirection: "column",
+                  borderRadius: "1rem",
+                  border: "1px solid var(--app-border)",
+                  backgroundColor: "var(--app-card-bg)",
+                  boxShadow: "0 24px 48px rgba(0,0,0,0.18)",
+                  overflow: "hidden",
+                }
+          }
         >
           {state?.available && !isLoading ? (
             <AgentChat

@@ -92,7 +92,7 @@ export function DashboardShell({
 
         <FloatingTimer />
         {features.includes("chat") && <ChatFab />}
-        {features.includes("agentChat") && <AgentChatFab />}
+        {features.includes("agentChat") && <AgentChatFab large={role !== "CLIENTE"} />}
         <TourController role={role} />
       </div>
     </ChatProvider>

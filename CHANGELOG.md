@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.168.0] — 2026-12-09
+
+### GENIA para el equipo en una ventana grande
+- Al abrir GENIA, el equipo ve una **ventana grande centrada sobre la app**, como un chat de Claude: el resto de la pantalla queda atenuado y desenfocado en segundo plano. Se cierra con la X, con Escape o pulsando fuera. En el móvil ocupa casi toda la pantalla.
+- Los clientes siguen con el panel pequeño de la esquina.
+
 ## [1.167.1] — 2026-12-09
 
 ### Corregido
