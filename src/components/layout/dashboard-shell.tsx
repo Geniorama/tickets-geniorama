@@ -5,6 +5,7 @@ import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { FloatingTimer } from "./floating-timer";
 import { ChatFab } from "@/components/chat/chat-fab";
+import { InstallAppBanner } from "./install-app";
 import { AgentChatFab } from "@/components/agent-chat/agent-chat-fab";
 import { TourController } from "@/components/tour/tour-controller";
 import { ChatProvider } from "@/providers/chat-provider";
@@ -80,6 +81,7 @@ export function DashboardShell({
             unreadCount={unreadCount}
             onMenuClick={() => setSidebarOpen((v) => !v)}
           />
+          <InstallAppBanner />
           <main
             className="flex-1 overflow-y-auto p-4 md:p-6"
             style={{ backgroundColor: "var(--app-content-bg)" }}

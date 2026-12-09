@@ -11,11 +11,16 @@
  *     <FilterField label="Estado"><FilterMulti ... /></FilterField>
  *     <FilterToggle param="overdue" tone="red" icon={AlertTriangle}>Solo vencidos</FilterToggle>
  *   </FilterBar>
+ *
+ * En el móvil los filtros (los `children`) quedan plegados tras un botón
+ * «Filtros» con el número de los activos, y se abren en una hoja desde abajo
+ * con el orden dentro. Es el mismo árbol de controles, solo que reubicado con
+ * CSS: no hay copias, así que nada de lo que usa la barra tiene que saberlo.
  */
 
-import { useCallback, useTransition } from "react";
+import { Children, isValidElement, useCallback, useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, SlidersHorizontal, X } from "lucide-react";
 import { MultiSelect } from "@/components/ui/multi-select";
 
 /* ── Estilo base de todo control ───────────────────────────────────────── */
@@ -92,6 +97,17 @@ export function useUrlFilters({ clearSentinel = false, shallow = false }: Opts =
 
 /* ── Contenedor de la barra ────────────────────────────────────────────── */
 
+/** Los parámetros de URL que controlan los filtros hijos (cualquier elemento con `param`). */
+function collectParams(node: React.ReactNode, out: Set<string> = new Set()): Set<string> {
+  Children.forEach(node, (child) => {
+    if (!isValidElement(child)) return;
+    const props = child.props as { param?: unknown; children?: React.ReactNode };
+    if (typeof props.param === "string") out.add(props.param);
+    else if (props.children) collectParams(props.children, out);
+  });
+  return out;
+}
+
 export function FilterBar({
   search,
   sort,
@@ -107,6 +123,35 @@ export function FilterBar({
   /** Lo que va junto al orden a la derecha (vista, tamaño de página…). */
   extra?: React.ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const urlFilters = useUrlFilters({ clearSentinel: true });
+  const collapsible = Boolean(children);
+  const filterParams = collectParams(children);
+  const active = [...filterParams].filter((p) => urlFilters.get(p)).length;
+
+  // La hoja solo existe en el móvil: al ensanchar la ventana se cierra sola, y
+  // con Escape también
+  useEffect(() => {
+    if (!open) return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    const onWide = () => wide.matches && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    wide.addEventListener("change", onWide);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      wide.removeEventListener("change", onWide);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function clearAll() {
+    const next = new URLSearchParams(urlFilters.params.toString());
+    for (const p of filterParams) next.delete(p);
+    // Sin esto, las páginas con filtros por defecto los volverían a aplicar
+    next.set("clear", "1");
+    urlFilters.push(next);
+  }
+
   return (
     <div
       style={{
@@ -117,26 +162,113 @@ export function FilterBar({
         marginBottom: "1rem",
       }}
     >
-      {(search || sort || extra) && (
+      {(search || sort || extra || collapsible) && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
           {search}
+          {collapsible && (
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-label={active > 0 ? `Filtros (${active} activos)` : "Filtros"}
+              className="md:hidden"
+              style={{
+                ...FILTER_CONTROL_STYLE,
+                width: "auto",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.4rem",
+                fontWeight: 600,
+                cursor: "pointer",
+                color: active > 0 ? "#fd1384" : "var(--app-body-text)",
+                borderColor: active > 0 ? "#fd1384" : "var(--app-border)",
+              }}
+            >
+              <SlidersHorizontal style={{ width: "0.9rem", height: "0.9rem" }} aria-hidden />
+              Filtros
+              {active > 0 && (
+                <span
+                  style={{
+                    minWidth: "1.125rem", padding: "0 0.3rem", borderRadius: "9999px", textAlign: "center",
+                    backgroundColor: "#fd1384", color: "#ffffff", fontSize: "0.6875rem", fontWeight: 700, lineHeight: "1.125rem",
+                  }}
+                >
+                  {active}
+                </span>
+              )}
+            </button>
+          )}
           <div style={{ marginLeft: "auto", display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
-            {sort}
+            {/* Con filtros plegados, el orden se mueve a la hoja (abajo se repite) */}
+            {sort && <div className={collapsible ? "hidden md:block" : undefined}>{sort}</div>}
             {extra}
           </div>
         </div>
       )}
       {children && (
-        <div
-          style={{
-            display: "grid",
-            gap: "0.75rem",
-            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr))",
-            alignItems: "end",
-          }}
-        >
-          {children}
-        </div>
+        <>
+          {open && <div className="fixed inset-0 z-[9290] bg-black/50 md:hidden" onClick={() => setOpen(false)} />}
+          <div
+            role={open ? "dialog" : undefined}
+            aria-modal={open ? true : undefined}
+            aria-label={open ? "Filtros" : undefined}
+            // En el escritorio esta envoltura desaparece (contents): los filtros quedan donde siempre
+            className={`md:contents ${
+              open
+                ? "filter-sheet fixed inset-x-0 bottom-0 z-[9300] flex max-h-[85dvh] flex-col rounded-t-2xl shadow-xl max-md:bg-[var(--app-card-bg)]"
+                : "max-md:hidden"
+            }`}
+            style={open ? { borderTop: "1px solid var(--app-border)" } : undefined}
+          >
+            <div className="flex items-center justify-between gap-3 px-4 py-3 md:hidden" style={{ borderBottom: "1px solid var(--app-border)" }}>
+              <h2 className="m-0 text-base font-bold" style={{ color: "var(--app-body-text)" }}>Filtros</h2>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Cerrar los filtros"
+                className="flex h-10 w-10 items-center justify-center rounded-lg"
+                style={{ border: "1px solid var(--app-border)", color: "var(--app-body-text)" }}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div
+              className="max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:p-4 max-md:pb-28"
+              style={{
+                display: "grid",
+                gap: "0.75rem",
+                gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr))",
+                alignItems: "end",
+              }}
+            >
+              {sort && (
+                <div className="md:hidden" style={{ gridColumn: "1 / -1" }}>
+                  <FilterField label="Ordenar">{sort}</FilterField>
+                </div>
+              )}
+              {children}
+            </div>
+            <div className="flex gap-2 px-4 py-3 md:hidden" style={{ borderTop: "1px solid var(--app-border)" }}>
+              {active > 0 && (
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  style={{ ...FILTER_CONTROL_STYLE, width: "auto", flex: "0 0 auto", cursor: "pointer", fontWeight: 600, color: "var(--app-text-muted)" }}
+                >
+                  Limpiar
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                style={{ ...FILTER_CONTROL_STYLE, flex: 1, cursor: "pointer", fontWeight: 700, border: "none", backgroundColor: "#fd1384", color: "#ffffff" }}
+              >
+                Ver resultados
+              </button>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

@@ -14,6 +14,22 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.166.0] — 2026-12-09
+
+### Instalar la app desde el móvil
+- En el móvil y la tableta aparece un aviso arriba, «Instala la app de Geniorama», con un botón «Instalar». Se puede descartar y no vuelve a salir en dos semanas.
+- Además, el menú lateral tiene siempre una entrada «Instalar la app» mientras no esté instalada.
+- En Android (Chrome) el botón abre directamente el diálogo de instalación del navegador. En iPhone y iPad, y en navegadores sin ese diálogo, abre una guía con los pasos (Compartir → Agregar a pantalla de inicio, o el menú del navegador).
+- Una vez instalada, abierta desde su ícono, el aviso y la entrada del menú desaparecen. En el ordenador no se muestran.
+
+## [1.165.0] — 2026-12-09
+
+### Filtros plegados en el móvil
+- En todas las listas y tablas con filtros (tickets, tareas, proyectos, panel, usuarios, empresas, actividad, servicios, bóveda, contactos y facturación) los filtros ya no ocupan la pantalla del móvil: quedan tras un botón «Filtros» junto al buscador.
+- El botón muestra cuántos filtros hay activos y se pone rosa cuando hay alguno.
+- Al pulsarlo se abre una hoja desde abajo con el orden y todos los filtros, con campos más altos y con letra de 16 px para que iPhone no haga zoom. Los cambios se aplican al momento; «Ver resultados» la cierra y «Limpiar» quita todos los filtros.
+- En tableta y ordenador (a partir de 768 px) las barras de filtros se ven como antes.
+
 ## [1.164.0] — 2026-12-09
 
 ### Lista de chats clara en el móvil

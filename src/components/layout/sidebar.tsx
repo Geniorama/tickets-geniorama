@@ -12,6 +12,7 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { AppLauncher } from "./app-launcher";
 import { UnreadBadge } from "@/components/chat/unread-badge";
 import { useChat } from "@/providers/chat-provider";
+import { InstallAppMenuItem } from "./install-app";
 import { APP_SECTIONS, ALWAYS_VISIBLE, appForPath, type NavCapability, type NavFeature, type NavSection } from "./nav-config";
 
 /** Mismo umbral que `can()` en el servidor. */
@@ -257,6 +258,9 @@ export function Sidebar({
           )}
         </button>
       )}
+
+      {/* Instalar la app: solo en el móvil y mientras no esté instalada */}
+      <InstallAppMenuItem />
 
       {/* Footer */}
       <div className={cn("p-4", collapsed && "lg:px-2 lg:py-3")} style={{ borderTop: "1px solid var(--app-border)" }}>

@@ -584,3 +584,11 @@ main { overflow-wrap: break-word; }
     text-align: center;
   }
 }
+
+/* Hoja de filtros del móvil (FilterBar): controles de 44 px y 16 px de letra, para que
+   iOS no haga zoom al tocar un campo. Se apunta por el estilo en línea del kit. */
+@media (max-width: 767px) {
+  .filter-sheet select,
+  .filter-sheet input { font-size: 16px !important; }
+  .filter-sheet [style*="height: 2.25rem"] { height: 2.75rem !important; }
+}
