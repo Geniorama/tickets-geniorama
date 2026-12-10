@@ -14,6 +14,13 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.170.0] — 2026-12-10
+
+### Bóveda más cómoda en el móvil
+- Nuevo botón para copiar el nombre de usuario, en la ficha de la entrada y en los accesos vinculados a tickets y proyectos.
+- Los botones de la bóveda (mostrar, copiar, editar, eliminar, quitar acceso, desvincular) son más grandes, sobre todo en el móvil.
+- Las URL, contraseñas, usuarios y correos largos se parten en varias líneas en vez de desbordar la tarjeta.
+
 ## [1.169.3] — 2026-12-10
 
 ### GENIA necesita menos pasos para trabajar con tareas y tickets

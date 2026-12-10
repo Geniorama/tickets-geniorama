@@ -5,6 +5,7 @@ import { decrypt } from "@/lib/vault-crypto";
 import { recordActivity } from "@/lib/activity/record";
 import { BackButton } from "@/components/ui/back-button";
 import { VaultPasswordReveal } from "@/components/vault/vault-password-reveal";
+import { VaultCopyButton } from "@/components/vault/vault-copy-button";
 import { VaultShareManager } from "@/components/vault/vault-share-manager";
 import { DeleteVaultButton } from "@/components/vault/delete-vault-button";
 import { IconActionLink } from "@/components/ui/icon-action";
@@ -64,8 +65,9 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
 
   const sharedUsers = entry.sharedWith.map((s) => s.user);
 
+  // La disposición de cada fila vive en `.vault-row` (globals.css) porque en
+  // móvil la etiqueta pasa encima del valor.
   const rowStyle: React.CSSProperties = {
-    display: "flex", alignItems: "flex-start", gap: "0.75rem",
     padding: "0.75rem 0", borderBottom: "1px solid var(--app-border)",
   };
   const labelStyle: React.CSSProperties = {
@@ -74,6 +76,8 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
   };
   const valueStyle: React.CSSProperties = {
     fontSize: "0.875rem", color: "var(--app-body-text)", flex: 1,
+    // Sin `minWidth: 0` una URL o clave sin espacios estira la fila.
+    minWidth: 0, overflowWrap: "anywhere",
   };
 
   return (
@@ -83,11 +87,11 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
       {/* Main card */}
       <div style={{ backgroundColor: "var(--app-card-bg)", border: "1px solid var(--app-border)", borderRadius: "0.75rem", padding: "1.5rem" }}>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", marginBottom: "1rem" }}>
-          <h1 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--app-body-text)", lineHeight: 1.3 }}>
+          <h1 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--app-body-text)", lineHeight: 1.3, minWidth: 0, overflowWrap: "anywhere" }}>
             {entry.title}
           </h1>
           {canManage && (
-            <div style={{ display: "flex", gap: "0.5rem", flexShrink: 0 }}>
+            <div className="vault-touch" style={{ display: "flex", gap: "0.5rem", flexShrink: 0 }}>
               <IconActionLink icon="pencil" label="Editar entrada" href={`/boveda/${entry.id}/edit`} />
               <DeleteVaultButton entryId={entry.id} entryTitle={entry.title} />
             </div>
@@ -97,31 +101,34 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
         {/* Fields */}
         <div>
           {entry.username && (
-            <div style={rowStyle}>
+            <div className="vault-row" style={rowStyle}>
               <span style={labelStyle}>Usuario</span>
-              <span style={{ ...valueStyle, fontFamily: "var(--font-mono, monospace)" }}>{entry.username}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", alignSelf: "stretch", flex: 1, minWidth: 0 }}>
+                <span style={{ ...valueStyle, fontFamily: "var(--font-mono, monospace)" }}>{entry.username}</span>
+                <VaultCopyButton value={entry.username} label="Copiar usuario" />
+              </div>
             </div>
           )}
-          <div style={rowStyle}>
+          <div className="vault-row" style={rowStyle}>
             <span style={labelStyle}>Contraseña</span>
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <VaultPasswordReveal password={decryptedPassword} />
             </div>
           </div>
           {entry.url && (
-            <div style={rowStyle}>
+            <div className="vault-row" style={rowStyle}>
               <span style={labelStyle}>URL</span>
               <a
                 href={entry.url} target="_blank" rel="noopener noreferrer"
                 style={{ ...valueStyle, color: "#fd1384", display: "flex", alignItems: "center", gap: "0.25rem" }}
               >
-                {entry.url}
+                <span style={{ minWidth: 0 }}>{entry.url}</span>
                 <ExternalLink style={{ width: "0.75rem", height: "0.75rem", flexShrink: 0 }} />
               </a>
             </div>
           )}
           {entry.company && (
-            <div style={rowStyle}>
+            <div className="vault-row" style={rowStyle}>
               <span style={labelStyle}>Empresa</span>
               <span style={{ ...valueStyle, display: "flex", alignItems: "center", gap: "0.375rem" }}>
                 <Building2 style={{ width: "0.875rem", height: "0.875rem", color: "var(--app-text-muted)" }} />
@@ -130,7 +137,7 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
             </div>
           )}
           {entry.site && (
-            <div style={rowStyle}>
+            <div className="vault-row" style={rowStyle}>
               <span style={labelStyle}>Sitio / App</span>
               <span style={{ ...valueStyle, display: "flex", alignItems: "center", gap: "0.375rem" }}>
                 <Globe style={{ width: "0.875rem", height: "0.875rem", color: "var(--app-text-muted)" }} />
@@ -139,7 +146,7 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
             </div>
           )}
           {entry.service && (
-            <div style={rowStyle}>
+            <div className="vault-row" style={rowStyle}>
               <span style={labelStyle}>Servicio</span>
               <span style={{ ...valueStyle, display: "flex", alignItems: "center", gap: "0.375rem" }}>
                 <Server style={{ width: "0.875rem", height: "0.875rem", color: "var(--app-text-muted)" }} />
@@ -148,7 +155,7 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
             </div>
           )}
           {entry.notes && (
-            <div style={{ ...rowStyle, borderBottom: "none" }}>
+            <div className="vault-row" style={{ ...rowStyle, borderBottom: "none" }}>
               <span style={labelStyle}>Notas</span>
               <span style={{ ...valueStyle, whiteSpace: "pre-wrap" }}>{entry.notes}</span>
             </div>

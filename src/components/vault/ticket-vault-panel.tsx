@@ -7,6 +7,7 @@ import { callAction } from "@/lib/run-action";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { vaultOptionLabel } from "@/lib/vault-options";
 import Link from "next/link";
+import { VaultCopyButton } from "@/components/vault/vault-copy-button";
 
 interface VaultEntry {
   id: string;
@@ -92,7 +93,7 @@ export function TicketVaultPanel({
                 <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
                   <Link
                     href={`/boveda/${entry.id}`}
-                    style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--app-body-text)", textDecoration: "none" }}
+                    style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--app-body-text)", textDecoration: "none", minWidth: 0, overflowWrap: "anywhere" }}
                   >
                     {entry.title}
                   </Link>
@@ -102,16 +103,20 @@ export function TicketVaultPanel({
                       target="_blank"
                       rel="noopener noreferrer"
                       title={entry.url}
-                      style={{ color: "var(--app-text-muted)", display: "flex", alignItems: "center" }}
+                      aria-label="Abrir URL"
+                      className="vault-icon-btn"
                     >
-                      <ExternalLink style={{ width: "0.75rem", height: "0.75rem" }} />
+                      <ExternalLink style={{ width: "0.875rem", height: "0.875rem" }} />
                     </a>
                   )}
                 </div>
                 {entry.username && (
-                  <p style={{ fontSize: "0.75rem", color: "var(--app-text-muted)", marginTop: "0.1rem" }}>
-                    {entry.username}
-                  </p>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", marginTop: "0.25rem" }}>
+                    <span style={{ fontSize: "0.75rem", color: "var(--app-text-muted)", minWidth: 0, overflowWrap: "anywhere" }}>
+                      {entry.username}
+                    </span>
+                    <VaultCopyButton value={entry.username} label="Copiar usuario" />
+                  </div>
                 )}
               </div>
               {canManage && (
@@ -119,13 +124,10 @@ export function TicketVaultPanel({
                   onClick={() => handleUnlink(entry.id)}
                   disabled={isPending}
                   title="Desvincular"
-                  style={{
-                    background: "none", border: "none", cursor: isPending ? "not-allowed" : "pointer",
-                    color: "var(--app-text-muted)", display: "flex", alignItems: "center",
-                    padding: "0.125rem", flexShrink: 0,
-                  }}
+                  aria-label={`Desvincular ${entry.title}`}
+                  className="vault-icon-btn"
                 >
-                  <X style={{ width: "0.875rem", height: "0.875rem" }} />
+                  <X style={{ width: "1rem", height: "1rem" }} />
                 </button>
               )}
             </li>
@@ -138,7 +140,7 @@ export function TicketVaultPanel({
         // opción más larga, así que un acceso de título largo estiraba la
         // tarjeta entera. El selector nuevo recorta con puntos suspensivos, y
         // el `minWidth: 0` evita que el contenedor flexible vuelva a crecer.
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+        <div className="vault-add-row">
           <div style={{ flex: 1, minWidth: 0 }}>
             <MultiSelect
               options={availableEntries.map((e) => ({ value: e.id, label: vaultOptionLabel(e) }))}
@@ -159,7 +161,9 @@ export function TicketVaultPanel({
           <button
             onClick={handleLink}
             disabled={selectedIds.length === 0 || isPending}
+            className="btn-m"
             style={{
+              justifyContent: "center",
               display: "inline-flex", alignItems: "center", gap: "0.25rem", flexShrink: 0,
               backgroundColor: selectedIds.length > 0 ? "#fd1384" : "var(--app-border)",
               color: selectedIds.length > 0 ? "#fff" : "var(--app-text-muted)",

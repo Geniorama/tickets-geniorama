@@ -54,11 +54,11 @@ export function VaultShareManager({ entryId, sharedWith, availableUsers, canMana
           {sharedWith.map((u) => (
             <li key={u.id} style={{
               display: "flex", alignItems: "center", justifyContent: "space-between",
-              fontSize: "0.875rem", color: "var(--app-body-text)",
+              gap: "0.5rem", fontSize: "0.875rem", color: "var(--app-body-text)",
               backgroundColor: "var(--app-content-bg)", borderRadius: "0.375rem",
               padding: "0.375rem 0.625rem",
             }}>
-              <span>
+              <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                 <strong>{u.name}</strong>
                 <span style={{ color: "var(--app-text-muted)", marginLeft: "0.375rem" }}>{u.email}</span>
               </span>
@@ -67,13 +67,10 @@ export function VaultShareManager({ entryId, sharedWith, availableUsers, canMana
                   onClick={() => handleRemove(u.id)}
                   disabled={isPending}
                   title="Quitar acceso"
-                  style={{
-                    background: "none", border: "none", cursor: "pointer",
-                    color: "var(--app-text-muted)", display: "flex", alignItems: "center",
-                    padding: "0.125rem",
-                  }}
+                  aria-label={`Quitar acceso a ${u.name}`}
+                  className="vault-icon-btn"
                 >
-                  <X size={14} />
+                  <X size={16} />
                 </button>
               )}
             </li>
@@ -82,12 +79,12 @@ export function VaultShareManager({ entryId, sharedWith, availableUsers, canMana
       )}
 
       {canManage && addableUsers.length > 0 && (
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+        <div className="vault-add-row">
           <select
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
             style={{
-              flex: 1, border: "1px solid var(--app-border)", borderRadius: "0.375rem",
+              flex: 1, minWidth: 0, border: "1px solid var(--app-border)", borderRadius: "0.375rem",
               padding: "0.375rem 0.625rem", fontSize: "0.8125rem",
               color: "var(--app-body-text)", backgroundColor: "var(--app-input-bg)", outline: "none",
             }}
@@ -100,7 +97,9 @@ export function VaultShareManager({ entryId, sharedWith, availableUsers, canMana
           <button
             onClick={handleAdd}
             disabled={!selectedUserId || isPending}
+            className="btn-m"
             style={{
+              justifyContent: "center",
               display: "inline-flex", alignItems: "center", gap: "0.25rem",
               backgroundColor: selectedUserId ? "#fd1384" : "var(--app-border)",
               color: selectedUserId ? "#fff" : "var(--app-text-muted)",

@@ -92,7 +92,7 @@ export function VaultList({ entries, currentUserId, searchQuery }: VaultListProp
                   </Link>
                 </div>
                 {e.username && (
-                  <p className="text-xs mt-0.5 ml-5" style={{ color: "var(--app-text-muted)" }}>{e.username}</p>
+                  <p className="text-xs mt-0.5 ml-5" style={{ color: "var(--app-text-muted)", maxWidth: "16rem", overflowWrap: "anywhere" }}>{e.username}</p>
                 )}
               </td>
 
@@ -159,7 +159,7 @@ export function VaultList({ entries, currentUserId, searchQuery }: VaultListProp
                 )}
               </td>
 
-              <td className="px-4 py-3">
+              <td className="vault-touch px-4 py-3">
                 <IconActionLink icon="eye" label="Ver entrada" href={`/boveda/${e.id}`} />
               </td>
             </tr>
