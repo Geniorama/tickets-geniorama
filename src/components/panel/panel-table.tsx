@@ -35,6 +35,25 @@ function KindBadge({ kind }: { kind: PanelItem["kind"] }) {
   );
 }
 
+function ReviewerBadge() {
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        fontSize: "0.6875rem",
+        fontWeight: 600,
+        padding: "0.15rem 0.5rem",
+        borderRadius: "0.25rem",
+        backgroundColor: "#8b5cf626",
+        color: "#8b5cf6",
+        whiteSpace: "nowrap",
+      }}
+    >
+      Revisor
+    </span>
+  );
+}
+
 function ItemStatus({ item }: { item: PanelItem }) {
   return item.kind === "ticket" ? (
     <TicketStatusBadge status={item.status as TicketStatus} />
@@ -103,6 +122,7 @@ export function PanelTable({
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem", marginBottom: "0.375rem", alignItems: "center" }}>
                 <KindBadge kind={item.kind} />
                 <ItemStatus item={item} />
+                {item.reviewing && <ReviewerBadge />}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", fontSize: "0.75rem", color: "var(--app-text-muted)" }}>
                 {item.context && <span>{item.context}</span>}
@@ -150,6 +170,9 @@ export function PanelTable({
                   >
                     {item.title}
                   </Link>
+                  {item.reviewing && (
+                    <span style={{ marginLeft: "0.5rem" }}><ReviewerBadge /></span>
+                  )}
                   {item.context && (
                     <span style={{ display: "block", fontSize: "0.6875rem", color: "var(--app-text-muted)", marginTop: "0.15rem" }}>
                       {item.context}

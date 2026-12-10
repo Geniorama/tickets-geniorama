@@ -14,6 +14,13 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.171.0] — 2026-12-10
+
+### Lo que tienes por revisar ya aparece en tus listas
+- Las tareas donde un colaborador es revisor salen en Panel, Tareas, Dashboard y el buscador.
+- Panel y Tareas incluyen por defecto las que revisas, también las que están «En revisión». El filtro «Incluye las que reviso» se puede quitar.
+- En el Panel se marcan con la etiqueta «Revisor».
+
 ## [1.170.1] — 2026-12-10
 
 ### Corregido

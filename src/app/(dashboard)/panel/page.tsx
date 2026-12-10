@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/auth-helpers";
 import { canOpenModule } from "@/lib/access/can";
 import { isAdmin } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
-import { taskNotInOthersDraftProject } from "@/lib/search/scopes";
+import { taskNotInOthersDraftProject, staffTaskInvolvement } from "@/lib/search/scopes";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LayoutList } from "lucide-react";
@@ -48,6 +48,7 @@ export default async function PanelPage({
   if (Object.keys(params).length === 0 && !admin) {
     const sp = new URLSearchParams();
     sp.set("assignedToId", userId);
+    sp.set("revisor", "1");
     redirect(`/panel?${sp.toString()}`);
   }
 
@@ -57,6 +58,8 @@ export default async function PanelPage({
   const q              = params.q?.trim() || undefined;
   const overdueOnly    = params.overdue === "1";
   const includeDone    = params.done === "1";
+  // «Incluye las que reviso» solo tiene sentido mientras se filtra por uno mismo
+  const includeReviews = params.revisor === "1" && assigneeValues.includes(userId);
 
   const showTickets = verTickets && (kindValues.length === 0 || kindValues.includes("ticket"));
   const showTasks   = verTareas && (kindValues.length === 0 || kindValues.includes("task"));
@@ -71,7 +74,6 @@ export default async function PanelPage({
   // Filtros comunes a tickets y tareas (estado/fecha se agregan aparte)
   const sharedAnd = <T extends { assignedToId?: unknown; priority?: unknown; OR?: unknown }>(): T[] => {
     const and: T[] = [];
-    if (assigneeValues.length) and.push({ assignedToId: { in: assigneeValues } } as T);
     if (priorityValues.length) and.push({ priority: { in: priorityValues } } as T);
     if (q) {
       and.push({
@@ -86,6 +88,7 @@ export default async function PanelPage({
 
   // ── Ticket where ──
   const ticketAnd = sharedAnd<Prisma.TicketWhereInput>();
+  if (assigneeValues.length) ticketAnd.push({ assignedToId: { in: assigneeValues } });
   ticketAnd.push({ isDraft: false }); // los borradores no aparecen en el panel
   if (overdueOnly) {
     ticketAnd.push({ dueDate: { lt: now } });
@@ -95,12 +98,18 @@ export default async function PanelPage({
   }
   const ticketWhere: Prisma.TicketWhereInput = ticketAnd.length ? { AND: ticketAnd } : {};
 
-  // ── Task where (colaborador: solo asignadas a él o de proyectos que gestiona) ──
+  // ── Task where (colaborador: asignadas a él, que revisa o de proyectos que gestiona) ──
   const taskAnd = sharedAnd<Prisma.TaskWhereInput>();
+  if (assigneeValues.length) {
+    const byAssignee: Prisma.TaskWhereInput = { assignedToId: { in: assigneeValues } };
+    taskAnd.push(
+      includeReviews ? { OR: [byAssignee, { reviewers: { some: { id: userId } } }] } : byAssignee,
+    );
+  }
   taskAnd.push({ isDraft: false }); // los borradores no aparecen en el panel
   taskAnd.push(taskNotInOthersDraftProject(userId)); // ni las de un proyecto en borrador ajeno
   if (!admin) {
-    taskAnd.push({ OR: [{ assignedToId: userId }, { project: { managerId: userId } }] });
+    taskAnd.push({ OR: staffTaskInvolvement(userId) });
   }
   if (overdueOnly) {
     taskAnd.push({ dueDate: { lt: now } });
@@ -128,6 +137,7 @@ export default async function PanelPage({
           include: {
             assignedTo: { select: { name: true } },
             project: { select: { id: true, name: true } },
+            reviewers: { where: { id: userId }, select: { id: true } },
           },
           orderBy: { updatedAt: "desc" },
           take: FETCH_CAP,
@@ -164,6 +174,7 @@ export default async function PanelPage({
     priority: t.priority,
     assignedTo: t.assignedTo?.name ?? null,
     context: t.project?.name ?? "Sin proyecto",
+    reviewing: t.reviewers.length > 0 && t.assignedToId !== userId,
     dueDate: t.dueDate,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
@@ -187,6 +198,7 @@ export default async function PanelPage({
     const name = u?.name ?? (v === userId ? session.user.name ?? "Yo" : v);
     filterTags.push({ key: "assignedToId", value: v, label: `Responsable: ${name}` });
   });
+  if (includeReviews) filterTags.push({ key: "revisor", value: "1", label: "Incluye las que reviso" });
   if (overdueOnly) filterTags.push({ key: "overdue", value: "1", label: "Solo vencidos" });
   if (includeDone) filterTags.push({ key: "done", value: "1", label: "Incluye cerradas/completadas" });
   if (q) filterTags.push({ key: "q", value: q, label: `Búsqueda: ${q}` });

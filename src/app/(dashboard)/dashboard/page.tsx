@@ -13,7 +13,12 @@ import Link from "next/link";
 import { Clock, CreditCard, Star } from "lucide-react";
 import type { TaskStatus, Priority } from "@/generated/prisma";
 import { projectState, PROJECT_STATE_LABEL } from "@/lib/project-state";
-import { projectNotOthersDraft, taskNotInOthersDraftProject } from "@/lib/search/scopes";
+import {
+  projectNotOthersDraft,
+  taskNotInOthersDraftProject,
+  staffProjectInvolvement,
+  staffTaskInvolvement,
+} from "@/lib/search/scopes";
 import { formatDate } from "@/lib/format-date";
 import { getEffectiveExpiresAt, daysUntilExpiry, PLAN_EXPIRY_WARNING_DAYS } from "@/lib/plans";
 import { ticketCode } from "@/lib/ticket-code";
@@ -101,8 +106,8 @@ export default async function DashboardPage() {
     projectWhere = {};
     taskWhere    = {};
   } else if (staff) {
-    projectWhere = { OR: [{ managerId: userId }, { tasks: { some: { assignedToId: userId } } }] };
-    taskWhere    = { OR: [{ assignedToId: userId }, { project: { managerId: userId } }] };
+    projectWhere = { OR: staffProjectInvolvement(userId) };
+    taskWhere    = { OR: staffTaskInvolvement(userId) };
   } else {
     const user = await prisma.user.findUnique({
       where: { id: userId },

@@ -16,6 +16,7 @@ export interface PanelItem {
   createdAt: Date;
   updatedAt: Date;
   href: string;
+  reviewing?: boolean; // quien mira es revisor, no responsable
 }
 
 export const PRIORITY_RANK: Record<Priority, number> = {

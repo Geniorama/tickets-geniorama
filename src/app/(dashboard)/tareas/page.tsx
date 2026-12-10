@@ -1,6 +1,6 @@
 import { getRequiredSession, isStaff } from "@/lib/auth-helpers";
 import { isAdmin } from "@/lib/roles";
-import { visibleTaskWhere, projectNotOthersDraft } from "@/lib/search/scopes";
+import { visibleTaskWhere, projectNotOthersDraft, staffProjectInvolvement } from "@/lib/search/scopes";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { TaskList } from "@/components/projects/task-list";
@@ -49,6 +49,7 @@ export default async function TareasPage({
     const sp = new URLSearchParams();
     sp.set("status", "PENDIENTE,EN_PROGRESO");
     sp.set("assignedToId", userId);
+    sp.set("revisor", "1");
     redirect(`/tareas?${sp.toString()}`);
   }
 
@@ -57,6 +58,8 @@ export default async function TareasPage({
   const projectValues  = params.projectId?.split(",").filter(Boolean)    as string[]     | undefined;
   const assigneeValues = params.assignedToId?.split(",").filter(Boolean) as string[]     | undefined;
   const q              = params.q?.trim()   || undefined;
+  // «Incluye las que reviso» solo tiene sentido mientras se filtra por uno mismo
+  const includeReviews = params.revisor === "1" && !!assigneeValues?.includes(userId);
 
   const page = Math.max(1, parseInt(params.page ?? "1", 10));
   const pageSize = getPageSize(params.pageSize);
@@ -68,21 +71,31 @@ export default async function TareasPage({
   // lee de aquí también, y las dos vistas tienen que coincidir siempre.
   const roleWhere = await visibleTaskWhere(session.user);
 
-  const where = {
-    ...roleWhere,
+  const ownWhere = {
     ...(statusValues?.length   ? { status:      { in: statusValues } }   : {}),
+    ...(assigneeValues?.length ? { assignedToId:{ in: assigneeValues } } : {}),
+  };
+  // Una tarea que espera revisión está «En revisión», estado que la vista por
+  // defecto oculta: para las que reviso se suma, salvo que solo se pidan las
+  // completadas.
+  const reviewStatuses: TaskStatus[] | undefined =
+    statusValues?.some((s) => s !== "COMPLETADO") ? [...statusValues, "EN_REVISION"] : statusValues;
+  const reviewWhere = {
+    reviewers: { some: { id: userId } },
+    ...(reviewStatuses?.length ? { status: { in: reviewStatuses } } : {}),
+  };
+
+  const where = {
+    AND: [roleWhere, includeReviews ? { OR: [ownWhere, reviewWhere] } : ownWhere],
     ...(priorityValues?.length ? { priority:    { in: priorityValues } } : {}),
     ...(projectValues?.length  ? { projectId:   { in: projectValues } }  : {}),
-    ...(assigneeValues?.length ? { assignedToId:{ in: assigneeValues } } : {}),
     ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" as const } }, { description: { contains: q, mode: "insensitive" as const } }] } : {}),
   };
 
   // Proyectos disponibles para el filtro (misma lógica de rol)
   let projectsWhere: Record<string, unknown> = {};
   if (!admin && staff) {
-    projectsWhere = {
-      OR: [{ managerId: userId }, { tasks: { some: { assignedToId: userId } } }],
-    };
+    projectsWhere = { OR: staffProjectInvolvement(userId) };
   } else if (!staff) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -163,6 +176,7 @@ export default async function TareasPage({
     const name = u?.name ?? (v === userId ? session.user.name ?? "Yo" : v);
     filterTags.push({ key: "assignedToId", value: v, label: `Responsable: ${name}` });
   });
+  if (includeReviews) filterTags.push({ key: "revisor", value: "1", label: "Incluye las que reviso" });
   if (q) filterTags.push({ key: "q", value: q, label: `Búsqueda: ${q}` });
 
   return (

@@ -49,6 +49,28 @@ export const TASK_NOT_IN_DRAFT_PROJECT: Prisma.TaskWhereInput = {
 };
 
 /**
+ * Qué tareas son «de» un colaborador: las que tiene asignadas, las de los
+ * proyectos que lleva y las que tiene que revisar. Panel, Tareas, Dashboard y
+ * el buscador leen de aquí para que no se contradigan.
+ */
+export function staffTaskInvolvement(userId: string): Prisma.TaskWhereInput[] {
+  return [
+    { assignedToId: userId },
+    { project: { managerId: userId } },
+    { reviewers: { some: { id: userId } } },
+  ];
+}
+
+/** Lo mismo para proyectos: los que lleva o donde tiene tareas o revisiones. */
+export function staffProjectInvolvement(userId: string): Prisma.ProjectWhereInput[] {
+  return [
+    { managerId: userId },
+    { tasks: { some: { assignedToId: userId } } },
+    { tasks: { some: { reviewers: { some: { id: userId } } } } },
+  ];
+}
+
+/**
  * Proyectos visibles.
  *
  * Un proyecto privado solo se ve siendo miembro explícito, y eso vale igual
@@ -65,7 +87,7 @@ export async function visibleProjectWhere(viewer: Viewer): Promise<Prisma.Projec
         noDraftsAjenos,
         {
           OR: [
-            { isPrivate: false, OR: [{ managerId: viewer.id }, { tasks: { some: { assignedToId: viewer.id } } }] },
+            { isPrivate: false, OR: staffProjectInvolvement(viewer.id) },
             { isPrivate: true, members: { some: { userId: viewer.id } } },
             // Su propio borrador, aunque aún no tenga tareas ni sea responsable.
             // Solo borradores: publicado, rigen las reglas de siempre.
@@ -111,7 +133,7 @@ export async function visibleTaskWhere(viewer: Viewer): Promise<Prisma.TaskWhere
     return {
       AND: [
         noBorradoresAjenos,
-        { OR: [{ assignedToId: viewer.id }, { project: { managerId: viewer.id } }] },
+        { OR: staffTaskInvolvement(viewer.id) },
       ],
     };
   }
