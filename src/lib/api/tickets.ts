@@ -19,7 +19,7 @@ import { isStaff } from "@/lib/roles";
 import { isPlanExpired } from "@/lib/plans";
 import { getClientActivePlan } from "@/lib/plans.server";
 import { getPlanUsedHours } from "@/lib/time-entries";
-import { ticketCode, ticketPrefix } from "@/lib/ticket-code";
+import { TICKET_FALLBACK_PREFIX, ticketCode, ticketPrefix } from "@/lib/ticket-code";
 import { notify, notifyMany } from "@/lib/notify";
 import { canAccessTicket } from "@/lib/ticket-access";
 import { canOpenModule } from "@/lib/access/can";
@@ -103,6 +103,34 @@ export async function listTickets(
     tickets: page.map(serializeTicket),
     nextCursor: hasMore ? page[page.length - 1].id : null,
   };
+}
+
+/**
+ * De un id o un código («ACM-12») al id. El código no es único entre empresas:
+ * si coincide con varios tickets visibles se devuelven para que se elija.
+ */
+export async function resolveTicketRef(user: ApiUser, idOrCode: string): Promise<WriteResult<string>> {
+  const ref = idOrCode.trim();
+  const code = /^#?([A-Za-z0-9]+)-(\d+)$/.exec(ref);
+  if (!code) return { ok: true, value: ref };
+
+  const prefix = code[1].toUpperCase();
+  const matches = await prisma.ticket.findMany({
+    where: {
+      AND: [
+        await ticketScopeWhere(user),
+        { number: Number(code[2]) },
+        prefix === TICKET_FALLBACK_PREFIX ? { OR: [{ prefix }, { prefix: null }] } : { prefix },
+      ],
+    },
+    select: { id: true, title: true },
+    take: 10,
+  });
+  if (matches.length === 1) return { ok: true, value: matches[0].id };
+  if (matches.length === 0) return { ok: false, status: 404, error: "Ticket no encontrado" };
+
+  const options = matches.map((m) => `${m.id} («${m.title}»)`).join(", ");
+  return { ok: false, status: 409, error: `Hay varios tickets con el código ${ref}. Usa el id de uno: ${options}` };
 }
 
 export async function getTicket(user: ApiUser, ticketId: string) {

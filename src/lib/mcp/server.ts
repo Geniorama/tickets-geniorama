@@ -22,6 +22,7 @@ import { getProject, getTask, listProjects, listTasks, createTaskViaApi, updateT
 import {
   activePlansOfCompany,
   getTicket,
+  resolveTicketRef,
   listTickets,
   createTicketViaApi,
   updateTicketViaApi,
@@ -227,14 +228,16 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
     "get_ticket",
     {
       title: "Ver ticket",
-      description: "Detalle de un ticket por id." + PANELS_NOTE,
-      inputSchema: { ticketId: z.string() },
+      description: "Detalle de un ticket por id o por código (p. ej. ACM-12)." + PANELS_NOTE,
+      inputSchema: { ticketId: z.string().describe("Id o código del ticket") },
       annotations: readOnly,
     },
     async ({ ticketId }) => {
-      const ticket = await getTicket(user, ticketId);
+      const ref = await resolveTicketRef(user, ticketId);
+      if (!ref.ok) return fail(ref.error);
+      const ticket = await getTicket(user, ref.value);
       if (!ticket) return fail("Ticket no encontrado");
-      const panels = await getPanels(user, "TICKET", ticketId);
+      const panels = await getPanels(user, "TICKET", ref.value);
       return ok({ ticket, ...panels });
     },
   );
@@ -470,7 +473,7 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
           "Cambia solo los campos que se envíen: estado, prioridad, responsable, fecha, cliente, plan… null borra el campo. " +
           LINKS_NOTE,
         inputSchema: {
-          ticketId: z.string(),
+          ticketId: z.string().describe("Id o código del ticket (p. ej. ACM-12)"),
           clientId: z.string().nullable().optional().describe("Id de un usuario CLIENTE, o null para quitarlo"),
           planId: z.string().nullable().optional().describe("Id de un plan, o null para quitarlo"),
           siteId: z.string().nullable().optional().describe("Id de un sitio de la empresa, o null para quitarlo"),
@@ -493,7 +496,9 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
         annotations: write,
       },
       async ({ ticketId, dueDate, assignedToId, ...rest }) => {
-        const result = await updateTicketViaApi(user, ticketId, {
+        const ref = await resolveTicketRef(user, ticketId);
+        if (!ref.ok) return fail(ref.error);
+        const result = await updateTicketViaApi(user, ref.value, {
           ...rest,
           ...(assignedToId !== undefined ? { assignedToId: assignedToId === null ? null : resolveMe(user, assignedToId) } : {}),
           ...(dueDate !== undefined ? { dueDate: toDate(dueDate) } : {}),

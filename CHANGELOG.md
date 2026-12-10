@@ -14,6 +14,11 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.169.2] — 2026-12-10
+
+### GENIA encuentra los tickets por su código
+- `get_ticket` y `update_ticket` del MCP aceptan el código del ticket (p. ej. `ACM-12`) además del id. Antes respondían «Ticket no encontrado» y el agente podía agotar sus intentos. Si el mismo código existe en varias empresas, devuelven las opciones para elegir.
+
 ## [1.169.1] — 2026-12-09
 
 ### GENIA ya no falla al crear tickets o tareas con campos vacíos
