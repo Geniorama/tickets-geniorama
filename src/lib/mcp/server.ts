@@ -407,12 +407,12 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
           projectId: z.string(),
           title: z.string().trim().min(1).max(200),
           description: z.string().trim().min(1).describe("Markdown"),
-          priority: PRIORITY.optional(),
-          category: z.string().trim().max(80).optional(),
-          assignedToId: z.string().optional().describe('Id de usuario del equipo, o "me"'),
-          startDate: date.optional(),
-          dueDate: date.optional(),
-          estimatedHours: z.number().positive().max(1000).optional(),
+          priority: PRIORITY.nullish(),
+          category: z.string().trim().max(80).nullish(),
+          assignedToId: z.string().nullish().describe('Id de usuario del equipo, o "me"'),
+          startDate: date.nullish(),
+          dueDate: date.nullish(),
+          estimatedHours: z.number().positive().max(1000).nullish(),
         },
         annotations: write,
       },
@@ -421,9 +421,9 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
           projectId: args.projectId,
           title: args.title,
           description: args.description,
-          priority: args.priority,
+          priority: args.priority ?? undefined,
           category: args.category ?? null,
-          assignedToId: resolveMe(user, args.assignedToId) ?? null,
+          assignedToId: resolveMe(user, args.assignedToId ?? undefined) ?? null,
           startDate: toDate(args.startDate) ?? null,
           dueDate: toDate(args.dueDate) ?? null,
           estimatedHours: args.estimatedHours ?? null,
@@ -531,43 +531,43 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
       inputSchema: {
         title: z.string().trim().min(1).max(200),
         description: z.string().trim().min(1).describe("Markdown"),
-        priority: PRIORITY.optional(),
-        category: z.string().trim().max(80).optional(),
+        priority: PRIORITY.nullish(),
+        category: z.string().trim().max(80).nullish(),
         ...(staff
           ? {
-              status: TICKET_STATUS.optional(),
-              assignedToId: z.string().optional().describe('Id de usuario del equipo, o "me"'),
-              clientId: z.string().optional().describe("Id de un usuario CLIENTE"),
-              planId: z.string().optional().describe("Id de un plan"),
-              siteId: z.string().optional().describe("Id de un sitio de la empresa, de get_company_ticket_options"),
-              companyId: z.string().optional().describe("Id de empresa, de list_companies"),
+              status: TICKET_STATUS.nullish(),
+              assignedToId: z.string().nullish().describe('Id de usuario del equipo, o "me"'),
+              clientId: z.string().nullish().describe("Id de un usuario CLIENTE"),
+              planId: z.string().nullish().describe("Id de un plan"),
+              siteId: z.string().nullish().describe("Id de un sitio de la empresa, de get_company_ticket_options"),
+              companyId: z.string().nullish().describe("Id de empresa, de list_companies"),
             }
           : {}),
-        dueDate: date.optional(),
+        dueDate: date.nullish(),
       },
       annotations: write,
     },
     async (args) => {
       const a = args as typeof args & {
-        status?: z.infer<typeof TICKET_STATUS>;
-        assignedToId?: string;
-        clientId?: string;
-        planId?: string;
-        siteId?: string;
-        companyId?: string;
+        status?: z.infer<typeof TICKET_STATUS> | null;
+        assignedToId?: string | null;
+        clientId?: string | null;
+        planId?: string | null;
+        siteId?: string | null;
+        companyId?: string | null;
       };
       const result = await createTicketViaApi(user, source, {
         title: a.title,
         description: a.description,
-        priority: a.priority,
-        status: a.status,
+        priority: a.priority ?? undefined,
+        status: a.status ?? undefined,
         category: a.category ?? null,
-        assignedToId: resolveMe(user, a.assignedToId) ?? null,
+        assignedToId: resolveMe(user, a.assignedToId ?? undefined) ?? null,
         dueDate: toDate(a.dueDate) ?? null,
-        clientId: a.clientId,
-        planId: a.planId,
-        siteId: a.siteId,
-        companyId: a.companyId,
+        clientId: a.clientId ?? undefined,
+        planId: a.planId ?? undefined,
+        siteId: a.siteId ?? undefined,
+        companyId: a.companyId ?? undefined,
       });
       if (!result.ok) return fail(result.error);
 

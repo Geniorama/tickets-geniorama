@@ -14,6 +14,11 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.169.1] — 2026-12-09
+
+### GENIA ya no falla al crear tickets o tareas con campos vacíos
+- `create_ticket` y `create_task` del MCP aceptan `null` en sus campos opcionales y lo tratan como no enviado. Antes el agente de n8n fallaba con «Received tool input did not match expected schema» cuando el modelo mandaba `clientId`, `planId` o `dueDate` en `null`.
+
 ## [1.169.0] — 2026-12-09
 
 ### Chat: capturas, GIFs y reacciones con pulsación larga
