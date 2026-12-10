@@ -14,6 +14,11 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.170.1] — 2026-12-10
+
+### Corregido
+- Un colaborador mencionado en una tarea (o puesto como revisor) ya puede abrirla, y también su proyecto si es público. Antes recibía la notificación y el enlace daba 404.
+
 ## [1.170.0] — 2026-12-10
 
 ### Bóveda más cómoda en el móvil

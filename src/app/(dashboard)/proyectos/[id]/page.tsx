@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getRequiredSession, isStaff } from "@/lib/auth-helpers";
 import { isAdmin } from "@/lib/roles";
-import { getClientAccessibleTaskIds } from "@/lib/task-access";
+import { getClientAccessibleTaskIds, isStaffInvolvedInTasks } from "@/lib/task-access";
 import { prisma } from "@/lib/prisma";
 import { linkedTo, notLinkedTo } from "@/lib/vault-links";
 import { ProjectDetail } from "@/components/projects/project-detail";
@@ -102,10 +102,12 @@ export default async function ProjectPage({
     // Proyecto privado: solo miembros explícitos
     if (!memberIds.includes(userId)) notFound();
   } else if (staff) {
-    // Proyecto público: debe ser manager o tener tareas asignadas
+    // Proyecto público: debe ser manager, tener tareas asignadas o que lo
+    // hayan involucrado (mención o revisor) en alguna
     const hasAccess =
       project.managerId === userId ||
-      project.tasks.some((t) => t.assignedToId === userId);
+      project.tasks.some((t) => t.assignedToId === userId) ||
+      (await isStaffInvolvedInTasks(project.tasks.map((t) => t.id), userId));
     if (!hasAccess) notFound();
   } else {
     // CLIENTE proyecto público: debe pertenecer a la empresa del proyecto.

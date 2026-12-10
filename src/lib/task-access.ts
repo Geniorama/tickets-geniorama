@@ -131,6 +131,26 @@ export async function getClientAccessibleTaskIds(
 }
 
 /**
+ * ¿Involucraron a este colaborador en alguna de estas tareas, mencionándolo en
+ * un comentario o poniéndolo como revisor? Ya recibió la notificación con el
+ * enlace, así que las páginas deben dejarlo entrar aunque no tenga la tarea
+ * asignada ni sea responsable del proyecto.
+ */
+export async function isStaffInvolvedInTasks(
+  taskIds: string[],
+  userId: string,
+): Promise<boolean> {
+  if (taskIds.length === 0) return false;
+
+  const reviewing = await prisma.task.count({
+    where: { id: { in: taskIds }, reviewers: { some: { id: userId } } },
+  });
+  if (reviewing > 0) return true;
+
+  return (await mentionedTaskIds(taskIds, userId)).size > 0;
+}
+
+/**
  * Guardia para Server Actions que operan sobre una tarea (comentar, reaccionar).
  * El staff conserva su acceso actual; el cliente debe poder abrir la tarea.
  * Evita que las acciones abiertas queden invocables por cualquier usuario

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getRequiredSession, isStaff } from "@/lib/auth-helpers";
 import { isAdmin } from "@/lib/roles";
-import { canClientAccessTask } from "@/lib/task-access";
+import { canClientAccessTask, isStaffInvolvedInTasks } from "@/lib/task-access";
 import { prisma } from "@/lib/prisma";
 import { linkedTo, notLinkedTo } from "@/lib/vault-links";
 import { TaskDetail } from "@/components/projects/task-detail";
@@ -70,7 +70,9 @@ export default async function TaskPage({
       select: { managerId: true },
     });
     const hasAccess =
-      project?.managerId === userId || task.assignedToId === userId;
+      project?.managerId === userId ||
+      task.assignedToId === userId ||
+      (await isStaffInvolvedInTasks([taskId], userId));
     if (!hasAccess) notFound();
   } else {
     // CLIENTE: cualquier tarea publicada de un proyecto que puede ver, o si lo
