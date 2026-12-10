@@ -18,7 +18,16 @@ import { prisma } from "@/lib/prisma";
 import { isStaff } from "@/lib/roles";
 import type { ApiUser } from "@/lib/api/respond";
 import type { WriteResult } from "@/lib/api/tickets";
-import { getProject, getTask, listProjects, listTasks, createTaskViaApi, updateTaskViaApi } from "@/lib/api/tasks";
+import {
+  getProject,
+  getTask,
+  resolveTaskRef,
+  listProjects,
+  listTasks,
+  createTaskViaApi,
+  updateTaskViaApi,
+} from "@/lib/api/tasks";
+import { summarizeTask, summarizeTicket } from "@/lib/mcp/summaries";
 import {
   activePlansOfCompany,
   getTicket,
@@ -161,7 +170,8 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
       title: "Listar tareas",
       description:
         "Tareas visibles para el usuario, de la más reciente a la más antigua. Filtra por proyecto, estado o " +
-        'responsable; assignedToId="me" devuelve las del propio usuario.',
+        'responsable; assignedToId="me" devuelve las del propio usuario. Devuelve un resumen sin la ' +
+        "descripción: para el detalle usa get_task. Si ya tienes el código de una tarea, ve directo a get_task.",
       inputSchema: {
         projectId: z.string().optional(),
         status: TASK_STATUS.optional(),
@@ -170,31 +180,33 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
       },
       annotations: readOnly,
     },
-    async ({ projectId, status, assignedToId, limit, cursor }) =>
-      ok(
-        await listTasks(user, {
-          limit: limit ?? 25,
-          cursor: cursor ?? null,
-          projectId,
-          status,
-          assignedToId: resolveMe(user, assignedToId),
-        }),
-      ),
+    async ({ projectId, status, assignedToId, limit, cursor }) => {
+      const { tasks, nextCursor } = await listTasks(user, {
+        limit: limit ?? 25,
+        cursor: cursor ?? null,
+        projectId,
+        status,
+        assignedToId: resolveMe(user, assignedToId),
+      });
+      return ok({ tasks: tasks.map(summarizeTask), nextCursor });
+    },
   );
 
   server.registerTool(
     "get_task",
     {
       title: "Ver tarea",
-      description: "Detalle de una tarea por id." + PANELS_NOTE,
-      inputSchema: { taskId: z.string() },
+      description: "Detalle de una tarea por id o por código (p. ej. SWG-3)." + PANELS_NOTE,
+      inputSchema: { taskId: z.string().describe("Id o código de la tarea") },
       annotations: readOnly,
     },
     async ({ taskId }) => {
-      const task = await getTask(user, taskId);
+      const ref = await resolveTaskRef(user, taskId);
+      if (!ref.ok) return fail(ref.error);
+      const task = await getTask(user, ref.value);
       if (!task) return fail("Tarea no encontrada");
       // Null para el cliente al que no involucraron: ve la tarea, no su detalle
-      const panels = await getPanels(user, "TASK", taskId);
+      const panels = await getPanels(user, "TASK", ref.value);
       return ok({ task, ...panels });
     },
   );
@@ -205,7 +217,8 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
       title: "Listar tickets",
       description:
         "Tickets de soporte visibles para el usuario, del más reciente al más antiguo. " +
-        'assignedToId="me" devuelve los asignados al propio usuario.',
+        'assignedToId="me" devuelve los asignados al propio usuario. Devuelve un resumen sin la ' +
+        "descripción: para el detalle usa get_ticket. Si ya tienes el código de un ticket, ve directo a get_ticket.",
       inputSchema: {
         status: TICKET_STATUS.optional(),
         assignedToId: z.string().optional().describe('Id de usuario, o "me"'),
@@ -213,15 +226,15 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
       },
       annotations: readOnly,
     },
-    async ({ status, assignedToId, limit, cursor }) =>
-      ok(
-        await listTickets(user, {
-          limit: limit ?? 25,
-          cursor: cursor ?? null,
-          status,
-          assignedToId: resolveMe(user, assignedToId),
-        }),
-      ),
+    async ({ status, assignedToId, limit, cursor }) => {
+      const { tickets, nextCursor } = await listTickets(user, {
+        limit: limit ?? 25,
+        cursor: cursor ?? null,
+        status,
+        assignedToId: resolveMe(user, assignedToId),
+      });
+      return ok({ tickets: tickets.map(summarizeTicket), nextCursor });
+    },
   );
 
   server.registerTool(
@@ -441,7 +454,7 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
         title: "Actualizar tarea",
         description: "Cambia solo los campos que se envíen. null borra responsable, categoría, fechas o estimación.",
         inputSchema: {
-          taskId: z.string(),
+          taskId: z.string().describe("Id o código de la tarea (p. ej. SWG-3)"),
           title: z.string().trim().min(1).max(200).optional(),
           description: z.string().trim().min(1).optional(),
           status: TASK_STATUS.optional(),
@@ -455,7 +468,9 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
         annotations: write,
       },
       async ({ taskId, startDate, dueDate, assignedToId, ...rest }) => {
-        const result = await updateTaskViaApi(user, taskId, {
+        const ref = await resolveTaskRef(user, taskId);
+        if (!ref.ok) return fail(ref.error);
+        const result = await updateTaskViaApi(user, ref.value, {
           ...rest,
           ...(assignedToId !== undefined ? { assignedToId: assignedToId === null ? null : resolveMe(user, assignedToId) } : {}),
           ...(startDate !== undefined ? { startDate: toDate(startDate) } : {}),

@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.169.3] — 2026-12-10
+
+### GENIA necesita menos pasos para trabajar con tareas y tickets
+- `get_task` y `update_task` del MCP aceptan el código de la tarea (p. ej. `SWG-3`) además del id.
+- `list_tasks` y `list_tickets` del MCP devuelven un resumen, sin descripciones ni correos. El detalle se consulta con `get_task` o `get_ticket`. La API REST no cambia.
+
 ## [1.169.2] — 2026-12-10
 
 ### GENIA encuentra los tickets por su código

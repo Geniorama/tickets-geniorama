@@ -18,6 +18,7 @@ import { notify } from "@/lib/notify";
 import { emitTaskHook } from "@/lib/hooks/dispatch";
 import { afterTaskStatusChange } from "@/lib/status-change";
 import { notifyTaskCreated } from "@/lib/task-created";
+import { taskCode } from "@/lib/task-code";
 import { serializeProject, serializeTask, projectSelect, taskSelect } from "@/lib/hooks/payload";
 import type { ApiUser } from "@/lib/api/respond";
 import { projectNotOthersDraft, taskNotInOthersDraftProject } from "@/lib/search/scopes";
@@ -105,6 +106,30 @@ export async function listTasks(
     tasks: page.map(serializeTask),
     nextCursor: hasMore ? page[page.length - 1].id : null,
   };
+}
+
+/**
+ * De un id o un código («SWG-3», «AG·P-22») al id. El código no se guarda: sale
+ * del nombre del proyecto y el consecutivo, así que se buscan las tareas con ese
+ * número y se compara. Dos proyectos pueden compartir prefijo.
+ */
+export async function resolveTaskRef(user: ApiUser, idOrCode: string): Promise<WriteResult<string>> {
+  const ref = idOrCode.trim();
+  const code = /^#?(.+)-(\d+)$/.exec(ref);
+  if (!code) return { ok: true, value: ref };
+
+  const number = Number(code[2]);
+  const wanted = `${code[1]}-${number}`.toUpperCase();
+  const rows = await prisma.task.findMany({
+    where: { AND: [await taskScopeWhere(user), { number }] },
+    select: { id: true, title: true, project: { select: { name: true } } },
+  });
+  const matches = rows.filter((t) => t.project && taskCode(t.project.name, number).toUpperCase() === wanted);
+  if (matches.length === 1) return { ok: true, value: matches[0].id };
+  if (matches.length === 0) return { ok: false, status: 404, error: "Tarea no encontrada" };
+
+  const options = matches.map((m) => `${m.id} («${m.title}», proyecto ${m.project?.name})`).join(", ");
+  return { ok: false, status: 409, error: `Hay varias tareas con el código ${ref}. Usa el id de una: ${options}` };
 }
 
 export async function getTask(user: ApiUser, taskId: string) {
