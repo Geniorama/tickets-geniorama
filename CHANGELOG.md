@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.173.0] — 2026-12-10
+
+### Compartir accesos de la Bóveda
+- Ahora puedes buscar usuarios escribiendo su nombre o correo, y compartir con varios a la vez.
+- Los clientes solo pueden compartir con administradores, colaboradores o clientes de su misma empresa, y no ven a los clientes de otras empresas.
+
 ## [1.172.0] — 2026-12-10
 
 ### Bóveda

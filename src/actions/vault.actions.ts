@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { linkVaultEntries, linkVaultEntry, unlinkVaultEntry } from "@/lib/vault-links";
 import { getRequiredSession } from "@/lib/auth-helpers";
 import { encrypt } from "@/lib/vault-crypto";
+import { vaultVisibleUsersWhere } from "@/lib/vault-share-users";
 import { notify } from "@/lib/notify";
 import { recordActivity, recordUpdate } from "@/lib/activity/record";
 
@@ -148,6 +149,12 @@ export async function addVaultShare(entryId: string, userId: string) {
   });
   if (!entry) return { error: "Sin acceso a esta entrada de Bóveda" };
   if (userId === entry.createdById) return { error: "Esa persona creó la entrada y ya tiene acceso" };
+
+  const allowed = await prisma.user.findFirst({
+    where: { AND: [{ id: userId, isActive: true }, vaultVisibleUsersWhere(session.user)] },
+    select: { id: true },
+  });
+  if (!allowed) return { error: "No puedes compartir con ese usuario" };
 
   // Detectar si es un nuevo acceso para notificar solo una vez
   const existing = await prisma.vaultShare.findUnique({

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getRequiredSession } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { decrypt } from "@/lib/vault-crypto";
+import { vaultVisibleUsersWhere } from "@/lib/vault-share-users";
 import { recordActivity } from "@/lib/activity/record";
 import { BackButton } from "@/components/ui/back-button";
 import { VaultPasswordReveal } from "@/components/vault/vault-password-reveal";
@@ -35,7 +36,7 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
       site:       { select: { id: true, name: true, domain: true } },
       service:    { select: { id: true, name: true, type: true } },
       createdBy:  { select: { id: true, name: true } },
-      sharedWith: { include: { user: { select: { id: true, name: true, email: true } } } },
+      sharedWith: { select: { userId: true } },
     },
   });
 
@@ -57,13 +58,21 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
   const isOwner = entry.createdById === session.user.id;
   const canManage = isOwner;
 
-  const allUsers = await prisma.user.findMany({
-    where: { isActive: true, id: { not: entry.createdById } },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, email: true },
-  });
-
-  const sharedUsers = entry.sharedWith.map((s) => s.user);
+  // Un cliente no ve a los clientes de otras empresas, ni para elegirlos ni en
+  // la lista de con quién está compartida la entrada.
+  const visibleWhere = vaultVisibleUsersWhere(session.user);
+  const [availableUsers, sharedUsers] = await Promise.all([
+    prisma.user.findMany({
+      where: { AND: [{ isActive: true, id: { not: entry.createdById } }, visibleWhere] },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, email: true },
+    }),
+    prisma.user.findMany({
+      where: { AND: [{ id: { in: entry.sharedWith.map((s) => s.userId) } }, visibleWhere] },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, email: true },
+    }),
+  ]);
 
   // La disposición de cada fila vive en `.vault-row` (globals.css) porque en
   // móvil la etiqueta pasa encima del valor.
@@ -172,7 +181,8 @@ export default async function VaultEntryPage({ params }: { params: Promise<{ id:
         <VaultShareManager
           entryId={entry.id}
           sharedWith={sharedUsers}
-          availableUsers={allUsers}
+          availableUsers={availableUsers}
+          hiddenCount={entry.sharedWith.length - sharedUsers.length}
           canManage={canManage}
         />
       </div>

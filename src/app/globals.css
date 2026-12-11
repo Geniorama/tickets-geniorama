@@ -624,5 +624,4 @@ main { overflow-wrap: break-word; }
   .vault-touch .icon-action-wrap svg { width: 1.15rem !important; height: 1.15rem !important; }
   .vault-row { flex-direction: column; align-items: stretch; gap: 0.25rem; }
   .vault-add-row { flex-direction: column; align-items: stretch; }
-  .vault-add-row > select { min-height: 2.75rem; font-size: 16px !important; flex: none !important; }
 }
