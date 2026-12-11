@@ -14,6 +14,8 @@ import { FeedbackWidget } from "@/components/feedback/feedback-widget";
 import { GeniaWhatsAppBanner } from "@/components/layout/genia-whatsapp-banner";
 import { clientHasPlanFeature } from "@/lib/plans.server";
 import { consentAccepted, consentRequired } from "@/lib/genia/policy";
+import { PushSync } from "@/components/layout/push-sync";
+import { VAPID_PUBLIC_KEY } from "@/lib/push/config";
 
 // Evitar que Next.js cachee el layout protegido en el cliente.
 // Sin esto, después del logout el router cache puede servir el dashboard
@@ -84,6 +86,7 @@ export default async function DashboardLayout({
         {geniaPending && <GeniaWhatsAppBanner userId={userId} hasPhone={Boolean(me?.whatsappPhone)} />}
         {children}
         <FeedbackWidget aboveGenia={agentChat} />
+        <PushSync publicKey={VAPID_PUBLIC_KEY} />
       </DashboardShell>
     </TimerProvider>
   );

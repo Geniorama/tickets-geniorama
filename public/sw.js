@@ -39,7 +39,9 @@ self.addEventListener("push", (event) => {
   };
 
   if (!opciones.tag.startsWith("chat_")) {
-    event.waitUntil(self.registration.showNotification(titulo, opciones));
+    // Sin `renotify`, un aviso que reemplaza a otro del mismo tipo todavía sin
+    // leer entra en silencio, y parece que no llegó.
+    event.waitUntil(self.registration.showNotification(titulo, { ...opciones, renotify: true }));
     return;
   }
 

@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.173.1] — 2026-12-10
+
+### Corregido
+- Un dispositivo podía mostrar las notificaciones como activadas sin estar ya registrado en el servidor, y no recibía nada. Ahora se vuelve a registrar solo al abrir la app.
+- Un aviso nuevo ya suena aunque haya otro del mismo tipo sin leer.
+
 ## [1.173.0] — 2026-12-10
 
 ### Compartir accesos de la Bóveda
