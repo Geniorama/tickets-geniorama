@@ -12,7 +12,7 @@ interface VaultShareManagerProps {
   entryId: string;
   sharedWith: SharedUser[];
   availableUsers: AvailableUser[];
-  canManage: boolean;
+  canManage: boolean; // el creador: además de compartir, puede quitar accesos
 }
 
 export function VaultShareManager({ entryId, sharedWith, availableUsers, canManage }: VaultShareManagerProps) {
@@ -78,7 +78,7 @@ export function VaultShareManager({ entryId, sharedWith, availableUsers, canMana
         </ul>
       )}
 
-      {canManage && addableUsers.length > 0 && (
+      {addableUsers.length > 0 && (
         <div className="vault-add-row">
           <select
             value={selectedUserId}

@@ -14,6 +14,11 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.172.0] — 2026-12-10
+
+### Bóveda
+- Quien recibe un acceso compartido ahora puede compartirlo con otras personas. Quitar accesos, editar y eliminar la entrada sigue siendo solo de quien la creó.
+
 ## [1.171.0] — 2026-12-10
 
 ### Lo que tienes por revisar ya aparece en tus listas

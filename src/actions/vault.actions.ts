@@ -141,10 +141,13 @@ export async function deleteVaultEntry(entryId: string) {
 export async function addVaultShare(entryId: string, userId: string) {
   const session = await getRequiredSession();
 
-  const entry = await prisma.vaultEntry.findUnique({ where: { id: entryId } });
-  if (!entry) return { error: "Entrada no encontrada" };
-  if (entry.createdById !== session.user.id) return { error: "Sin permiso" };
-  if (userId === entry.createdById) return { error: "No puedes compartir contigo mismo" };
+  // Compartir puede cualquiera que tenga la entrada: su creador o alguien con
+  // quien ya se compartió. Quitar accesos sigue siendo solo del creador.
+  const entry = await prisma.vaultEntry.findFirst({
+    where: { id: entryId, OR: [{ createdById: session.user.id }, { sharedWith: { some: { userId: session.user.id } } }] },
+  });
+  if (!entry) return { error: "Sin acceso a esta entrada de Bóveda" };
+  if (userId === entry.createdById) return { error: "Esa persona creó la entrada y ya tiene acceso" };
 
   // Detectar si es un nuevo acceso para notificar solo una vez
   const existing = await prisma.vaultShare.findUnique({
