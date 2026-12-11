@@ -14,6 +14,19 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.174.0] — 2026-12-11
+
+### Añadido
+- Quien es responsable, revisor o está mencionado en una tarea de un proyecto privado ve esa tarea (en Tareas, en el buscador y en la API v1) sin ver el proyecto: desde la tarea ya no se enlaza al proyecto. Un cliente asignado a una tarea también puede abrirla.
+
+### Corregido
+- La API v1 mostraba a todo el equipo las tareas de los proyectos privados; ahora solo a quien tiene algo que ver con ellas.
+
+## [1.173.2] — 2026-12-11
+
+### Corregido
+- Un usuario con permiso de crear en Proyectos podía crear tareas dentro de un proyecto privado del que no es miembro (por la app o por la API v1). Ahora solo pueden hacerlo los miembros, el responsable, quien lo creó y los administradores.
+
 ## [1.173.1] — 2026-12-10
 
 ### Corregido

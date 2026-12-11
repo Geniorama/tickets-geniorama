@@ -83,6 +83,17 @@ export default async function TaskPage({
 
   // Comentarios y adjuntos viven en tablas compartidas; se cargan una vez
   // superado el control de acceso de arriba.
+  // Quien llega a una tarea de un proyecto privado sin ser miembro (responsable,
+  // revisor o mencionado) ve la tarea, no el proyecto: nada de enlazarlo.
+  const projectOpen =
+    admin || !task.project?.isPrivate
+      ? !client || !task.project?.isPrivate
+      : !client &&
+        !!(await prisma.projectMember.findUnique({
+          where: { projectId_userId: { projectId, userId } },
+          select: { userId: true },
+        }));
+
   const [comments, attachments, checklists, timeEntries] = await Promise.all([
     listComments({ entityType: "TASK", entityId: taskId, includeInternal: true }),
     listAttachments("TASK", taskId),
@@ -152,7 +163,7 @@ export default async function TaskPage({
             abrir el proyecto: se le devuelve al listado */}
         <BackButton
           fallback={
-            client && task.project?.isPrivate ? "/proyectos" : `/proyectos/${projectId}`
+            projectOpen ? `/proyectos/${projectId}` : "/tareas"
           }
         />
       </div>
@@ -160,7 +171,7 @@ export default async function TaskPage({
         task={{ ...task, comments, attachments, timeEntries }}
         session={session}
         projects={moveableProjects}
-        canOpenProject={!client || !task.project?.isPrivate}
+        canOpenProject={projectOpen}
         checklistSlot={
           <TaskChecklistPanel
             key="checklist"

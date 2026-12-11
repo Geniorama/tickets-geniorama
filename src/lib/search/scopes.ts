@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma, Role } from "@/generated/prisma";
 import { isAdmin } from "@/lib/roles";
 import { isStaff } from "@/lib/roles";
+import { taskIdsMentioning } from "@/lib/task-access";
 
 export type Viewer = { id: string; role: Role };
 
@@ -130,10 +131,13 @@ export async function visibleTaskWhere(viewer: Viewer): Promise<Prisma.TaskWhere
   if (isAdmin(viewer.role)) return { AND: [noBorradoresAjenos] };
 
   if (isStaff(viewer.role)) {
+    // Quien está mencionado en una tarea la ve aunque el proyecto sea privado:
+    // ve la tarea, no el proyecto.
+    const mentioned = await taskIdsMentioning(viewer.id);
     return {
       AND: [
         noBorradoresAjenos,
-        { OR: staffTaskInvolvement(viewer.id) },
+        { OR: [...staffTaskInvolvement(viewer.id), ...(mentioned.length ? [{ id: { in: mentioned } }] : [])] },
       ],
     };
   }

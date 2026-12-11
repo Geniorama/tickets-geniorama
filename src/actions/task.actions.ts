@@ -30,6 +30,7 @@ import { diffFields } from "@/lib/activity/record";
 import { taskPayload } from "@/lib/hooks/payload";
 import { nextTaskNumber } from "@/lib/task-number";
 import { taskCode } from "@/lib/task-code";
+import { canWriteInProject } from "@/lib/project-access";
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
@@ -132,6 +133,7 @@ export async function createTask(projectIdArg: string | null, formData: FormData
 
   const projectId = projectIdArg ?? (formData.get("projectId") as string | null) ?? "";
   if (!projectId) return { error: "Debes seleccionar un proyecto" };
+  if (!(await canWriteInProject(session.user, projectId))) return { error: "Sin permisos" };
 
   const parsed = taskSchema.safeParse({
     title:          formData.get("title"),

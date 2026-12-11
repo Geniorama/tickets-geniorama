@@ -19,6 +19,8 @@ import { emitTaskHook } from "@/lib/hooks/dispatch";
 import { afterTaskStatusChange } from "@/lib/status-change";
 import { notifyTaskCreated } from "@/lib/task-created";
 import { taskCode } from "@/lib/task-code";
+import { canWriteInProject } from "@/lib/project-access";
+import { taskIdsMentioning } from "@/lib/task-access";
 import { serializeProject, serializeTask, projectSelect, taskSelect } from "@/lib/hooks/payload";
 import type { ApiUser } from "@/lib/api/respond";
 import { projectNotOthersDraft, taskNotInOthersDraftProject } from "@/lib/search/scopes";
@@ -40,7 +42,25 @@ async function taskScopeWhere(user: ApiUser): Promise<Prisma.TaskWhereInput> {
   if (isStaff(user.role)) {
     // Sin el módulo de Proyectos no hay nada que listar.
     if (!(await canOpenModule(user, "PROYECTOS"))) return { id: { in: [] } };
-    return { AND: [{ OR: [{ isDraft: false }, { createdById: user.id }] }, noDraftProject] };
+    const base: Prisma.TaskWhereInput[] = [{ OR: [{ isDraft: false }, { createdById: user.id }] }, noDraftProject];
+    // Un proyecto privado solo se abre desde dentro, pero sus tareas las ve
+    // quien tiene algo que ver con ellas: responsable, revisor o mencionado.
+    if (user.role !== "ADMINISTRADOR") {
+      const mentioned = await taskIdsMentioning(user.id);
+      base.push({
+        OR: [
+          { projectId: null },
+          { project: { isPrivate: false } },
+          { project: { members: { some: { userId: user.id } } } },
+          { project: { managerId: user.id } },
+          { project: { createdById: user.id } },
+          { assignedToId: user.id },
+          { reviewers: { some: { id: user.id } } },
+          ...(mentioned.length ? [{ id: { in: mentioned } }] : []),
+        ],
+      });
+    }
+    return { AND: base };
   }
   const companyIds = await companyIdsOf(user.id);
   // Sin empresas no hay nada que ver: un `in: []` no devuelve filas, que es
@@ -210,6 +230,10 @@ export async function createTaskViaApi(
   });
   // Un borrador ajeno no existe para quien llama
   if (!project || (project.isDraft && project.createdById !== author.id)) {
+    return { ok: false, status: 404, error: `No existe el proyecto ${input.projectId}` };
+  }
+  // Un privado ajeno tampoco existe para quien llama
+  if (project.isPrivate && !(await canWriteInProject(author, project.id))) {
     return { ok: false, status: 404, error: `No existe el proyecto ${input.projectId}` };
   }
 

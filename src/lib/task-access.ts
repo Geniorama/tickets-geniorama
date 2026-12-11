@@ -45,6 +45,21 @@ async function mentionedTaskIds(
   return new Set(rows.map((r) => r.entityId));
 }
 
+/**
+ * Todas las tareas donde mencionan a este usuario en un comentario. Sirve para
+ * los listados: quien solo está mencionado en un proyecto privado ve esa tarea,
+ * no el proyecto.
+ */
+export async function taskIdsMentioning(userId: string): Promise<string[]> {
+  const rows = await prisma.comment.findMany({
+    where: { entityType: "TASK", body: { contains: `](${userId})` } },
+    select: { entityId: true },
+    distinct: ["entityId"],
+    take: 500,
+  });
+  return rows.map((r) => r.entityId);
+}
+
 /** IDs de las empresas del cliente. */
 async function getCompanyIds(userId: string): Promise<string[]> {
   const user = await prisma.user.findUnique({
@@ -97,6 +112,7 @@ export async function getClientAccessibleTaskIds(
     },
     select: {
       id: true,
+      assignedToId: true,
       reviewers: { where: { id: userId }, select: { id: true } },
       project: {
         select: {
@@ -123,7 +139,7 @@ export async function getClientAccessibleTaskIds(
       userId,
     );
     for (const t of needInvolvement) {
-      if (t.reviewers.length > 0 || mentioned.has(t.id)) visible.add(t.id);
+      if (t.assignedToId === userId || t.reviewers.length > 0 || mentioned.has(t.id)) visible.add(t.id);
     }
   }
 
