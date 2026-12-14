@@ -1,15 +1,17 @@
 "use client";
 
 import { useState, useEffect, useRef, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import {
   getNotifications,
   markAsRead,
+  markSubjectAsRead,
   markAllAsRead,
   type NotificationItem,
 } from "@/actions/notification.actions";
 import { runAction } from "@/lib/run-action";
+import { groupNotifications, type NotificationGroup } from "@/lib/notification-groups";
 
 function timeAgo(date: Date | string): string {
   const diff = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
@@ -27,6 +29,8 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
   const [isPending, startTransition] = useTransition();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const pathname = usePathname();
+  const groups = groupNotifications(notifications);
 
   // Cerrar al hacer clic fuera
   useEffect(() => {
@@ -40,12 +44,13 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
   }, []);
 
   /*
-   * Sondeo del contador cada 60 s.
+   * Al entrar en una página, al volver a la pestaña y cada 60 s: marca leído lo
+   * de lo que se está viendo y trae el contador.
    *
    * Es un `fetch` y no un Server Action a propósito: los Server Actions corren
    * en fila por navegador, y un sondeo colgado dejaba sin respuesta a todos los
-   * botones de la app. Aquí tiene tiempo límite, no corre con la pestaña
-   * oculta y, al volver a ella, se actualiza al momento.
+   * botones de la app. Aquí tiene tiempo límite y no corre con la pestaña
+   * oculta: lo que llega sin que nadie lo mire sigue sin leer.
    */
   useEffect(() => {
     if (isOpen) return;
@@ -54,7 +59,10 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
     async function refresh() {
       if (document.hidden) return;
       try {
-        const res = await fetch("/api/notifications/unread-count", {
+        const res = await fetch("/api/notifications/read", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: pathname }),
           cache: "no-store",
           signal: AbortSignal.timeout(10_000),
         });
@@ -66,6 +74,7 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
       }
     }
 
+    void refresh();
     const interval = setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
@@ -73,7 +82,7 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
       clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [isOpen]);
+  }, [isOpen, pathname]);
 
   async function handleToggle() {
     const opening = !isOpen;
@@ -93,19 +102,24 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
     }
   }
 
-  async function handleItemClick(n: NotificationItem) {
-    if (!n.isRead) {
-      // Marcarla como leída no debe impedir abrir el enlace.
-      const r = await runAction(() => markAsRead(n.id), { timeoutMs: 8_000 });
+  async function handleGroupClick(group: NotificationGroup<NotificationItem>) {
+    if (group.unread) {
+      // Marcarlo como leído no debe impedir abrir el enlace.
+      const [latest] = group.items;
+      const r = await runAction(
+        () => (latest.link ? markSubjectAsRead(group.key) : markAsRead(latest.id)),
+        { timeoutMs: 8_000 },
+      );
       if (r.ok) {
+        const ids = new Set(group.items.map((n) => n.id));
         setNotifications((prev) =>
-          prev.map((item) => (item.id === n.id ? { ...item, isRead: true } : item))
+          prev.map((item) => (ids.has(item.id) ? { ...item, isRead: true } : item))
         );
         setUnreadCount((c) => Math.max(0, c - 1));
       }
     }
     setIsOpen(false);
-    if (n.link) router.push(n.link);
+    if (group.link) router.push(group.link);
   }
 
   function handleMarkAll() {
@@ -247,10 +261,10 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
                 </p>
               </div>
             ) : (
-              notifications.map((n) => (
+              groups.map((g) => (
                 <button
-                  key={n.id}
-                  onClick={() => handleItemClick(n)}
+                  key={`${g.unread}-${g.key}`}
+                  onClick={() => handleGroupClick(g)}
                   style={{
                     width: "100%",
                     textAlign: "left",
@@ -258,7 +272,7 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
                     border: "none",
                     borderBottom: "1px solid var(--app-border)",
                     cursor: "pointer",
-                    backgroundColor: n.isRead ? "transparent" : "rgba(253,19,132,0.05)",
+                    backgroundColor: !g.unread ? "transparent" : "rgba(253,19,132,0.05)",
                     display: "flex",
                     gap: "0.625rem",
                     alignItems: "flex-start",
@@ -270,7 +284,7 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
                       width: "0.5rem",
                       height: "0.5rem",
                       borderRadius: "9999px",
-                      backgroundColor: n.isRead ? "transparent" : "#fd1384",
+                      backgroundColor: !g.unread ? "transparent" : "#fd1384",
                       flexShrink: 0,
                       marginTop: "0.3125rem",
                     }}
@@ -279,7 +293,7 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
                     <p
                       style={{
                         fontSize: "0.8125rem",
-                        fontWeight: n.isRead ? 400 : 600,
+                        fontWeight: g.unread ? 600 : 400,
                         color: "var(--app-body-text)",
                         marginBottom: "0.125rem",
                         overflow: "hidden",
@@ -287,18 +301,19 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {n.title}
+                      {g.heading}
                     </p>
                     <p
                       style={{
                         fontSize: "0.75rem",
-                        color: "var(--app-text-muted)",
+                        color: g.unread && g.hasMention && g.items.length > 1 ? "#fd1384" : "var(--app-text-muted)",
                         overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        display: "-webkit-box",
+                        WebkitBoxOrient: "vertical",
+                        WebkitLineClamp: 2,
                       }}
                     >
-                      {n.message}
+                      {g.detail}
                     </p>
                   </div>
                   <span
@@ -309,7 +324,7 @@ export function NotificationBell({ initialUnreadCount }: { initialUnreadCount: n
                       marginTop: "0.125rem",
                     }}
                   >
-                    {timeAgo(n.createdAt)}
+                    {timeAgo(g.items[0].createdAt)}
                   </span>
                 </button>
               ))

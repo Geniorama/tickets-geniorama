@@ -7,7 +7,7 @@ import { GENERAL_CHANNEL, isClientChannel, isCustomChannel, isDirectChannel, thr
 /** El mensaje que abre el hilo en el que se escribe. */
 export type ThreadRef = { id: string; authorId: string; createdAt: Date };
 
-const chatLink = (channel: string, rootId?: string) =>
+export const chatLink = (channel: string, rootId?: string) =>
   `/chat?c=${encodeURIComponent(channel)}${rootId ? `&t=${encodeURIComponent(rootId)}` : ""}`;
 
 /** A quiénes de un canal se les puede avisar; en un hilo, solo a quienes lo ven. */

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { sendGChatNotification } from "@/lib/gchat";
 import { dispatchUserWebhooks } from "@/lib/user-webhooks";
 import { sendPushToUser, sendPushToUsers } from "@/lib/push/send";
+import { pushTag } from "@/lib/notification-groups";
 import { dispatchTicketAgentAssigned, dispatchWhatsApp } from "@/lib/whatsapp/send";
 
 /**
@@ -42,7 +43,7 @@ export async function notify(
   dispatchUserWebhooks(userId, type, title, message, link).catch(() => {});
   // Y al dispositivo, si lo activó. Va aquí y no en cada sitio que avisa: así
   // cualquier notificación que ya existía llega al móvil sin tocar nada más.
-  sendPushToUser(userId, { title, body: message, url: link, tag: type }).catch(() => {});
+  sendPushToUser(userId, { title, body: message, url: link, tag: pushTag(type, link) }).catch(() => {});
   viaWhatsApp([userId], type, message, link);
   if (!skipGChat) {
     sendGChatNotification(type, title, message, link).catch(() => {});
@@ -80,7 +81,7 @@ export async function notifyMany(
   for (const userId of unique) {
     dispatchUserWebhooks(userId, type, title, message, link).catch(() => {});
   }
-  sendPushToUsers(unique, { title, body: message, url: link, tag: type }).catch(() => {});
+  sendPushToUsers(unique, { title, body: message, url: link, tag: pushTag(type, link) }).catch(() => {});
   viaWhatsApp(unique, type, message, link);
   // Una sola vez a GChat independientemente del número de destinatarios
   if (!skipGChat) {

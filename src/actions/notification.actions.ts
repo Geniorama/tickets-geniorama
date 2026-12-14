@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { getRequiredSession } from "@/lib/auth-helpers";
+import { countUnreadSubjects, markSubjectRead } from "@/lib/notification-read";
 
 export type NotificationItem = {
   id: string;
@@ -24,13 +25,14 @@ const notificationSelect = {
 } as const;
 
 /** Tope de no leídas que se listan; el contador sigue siendo el real. */
-const MAX_UNREAD_LISTED = 100;
+const MAX_UNREAD_LISTED = 300;
 /** Leídas recientes que acompañan a las no leídas. */
-const RECENT_READ_LISTED = 30;
+const RECENT_READ_LISTED = 60;
 
 /**
  * Lo que muestra la campana: todas las no leídas primero (hasta el tope) y
- * después las leídas recientes, más el contador real de no leídas.
+ * después las leídas recientes, más el número real de asuntos sin leer. La
+ * campana las agrupa (ver `lib/notification-groups`).
  *
  * Antes se traían solo las 30 más recientes y el contador se recalculaba con
  * ellas: una no leída más antigua que esas 30 contaba en el número de la
@@ -53,17 +55,10 @@ export async function getNotifications(): Promise<{ items: NotificationItem[]; u
       take: RECENT_READ_LISTED,
       select: notificationSelect,
     }),
-    prisma.notification.count({ where: { userId, isRead: false } }),
+    countUnreadSubjects(userId),
   ]);
 
   return { items: [...unread, ...recentRead], unreadCount };
-}
-
-export async function getUnreadCount(): Promise<number> {
-  const session = await getRequiredSession();
-  return prisma.notification.count({
-    where: { userId: session.user.id, isRead: false },
-  });
 }
 
 export async function markAsRead(notificationId: string): Promise<void> {
@@ -72,6 +67,12 @@ export async function markAsRead(notificationId: string): Promise<void> {
     where: { id: notificationId, userId: session.user.id },
     data: { isRead: true, readAt: new Date() },
   });
+}
+
+/** Marca leído el grupo entero, también lo que no cupo en la lista. */
+export async function markSubjectAsRead(key: string): Promise<void> {
+  const session = await getRequiredSession();
+  await markSubjectRead(session.user.id, key);
 }
 
 export async function markAllAsRead(): Promise<void> {

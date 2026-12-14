@@ -10,7 +10,7 @@ import {
   visibleSince,
 } from "@/lib/chat/access";
 import { publishChat } from "@/lib/chat/bus";
-import { notifyChatMentions } from "@/lib/chat/mentions";
+import { chatLink, notifyChatMentions } from "@/lib/chat/mentions";
 import { channelOf, findThreadRoot, messageSelect, toChatMessage } from "@/lib/chat/queries";
 import { EMPTY_MESSAGE, NO_ACCESS, postChatMessage, publishThreadRoot, removeChatFiles, textSchema } from "@/lib/chat/send";
 import {
@@ -144,6 +144,14 @@ export async function saveChatStatusFeed(channel: string, input: z.infer<typeof 
   return { success: true };
 }
 
+/** Leer la conversación también apaga sus avisos de la campana. */
+async function readChatNotifications(userId: string, link: string) {
+  await prisma.notification.updateMany({
+    where: { userId, isRead: false, link },
+    data: { isRead: true, readAt: new Date() },
+  });
+}
+
 export async function markChatRead(channel: string) {
   const actor = await currentChatActor();
   if (!actor || !(await canAccessChannel(actor, channel))) return { error: NO_ACCESS };
@@ -154,6 +162,7 @@ export async function markChatRead(channel: string) {
     create: { userId: actor.id, channel, lastReadAt },
     update: { lastReadAt },
   });
+  await readChatNotifications(actor.id, chatLink(channel));
   publishChat({ type: "read", channel, userId: actor.id });
   return { success: true };
 }
@@ -172,6 +181,7 @@ export async function markThreadRead(channel: string, rootId: string) {
     create: { userId: actor.id, channel: key, lastReadAt },
     update: { lastReadAt },
   });
+  await readChatNotifications(actor.id, chatLink(channel, rootId));
   publishChat({ type: "thread-read", userId: actor.id });
   return { success: true };
 }

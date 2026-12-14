@@ -44,7 +44,7 @@ export type PushPayload = {
   /** A dónde lleva al pulsar. Relativa a la app. */
   url?: string | null;
   /**
-   * Agrupa avisos del mismo asunto: uno nuevo del mismo `tag` reemplaza al
+   * Agrupa avisos del mismo asunto (ver `pushTag`): uno nuevo del mismo `tag` reemplaza al
    * anterior en vez de apilarse. Sin esto, diez comentarios son diez avisos.
    */
   tag?: string;

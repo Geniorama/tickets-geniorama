@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { getRequiredSession } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
+import { countUnreadSubjects } from "@/lib/notification-read";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { OverdueAlertLoader } from "@/components/layout/overdue-alert-loader";
 import { TimerProvider } from "@/providers/timer-provider";
@@ -32,9 +33,7 @@ export default async function DashboardLayout({
 
   // Queries ligeras: count + findFirst — no bloquean significativamente
   const [unreadCount, runningTimer, me, apps, levels, agentChat, hasChat] = await Promise.all([
-    prisma.notification.count({
-      where: { userId, isRead: false },
-    }),
+    countUnreadSubjects(userId),
     // Los registros de tiempo son polimórficos: una sola consulta cubre
     // tickets y tareas, y el título de la entidad se resuelve dentro.
     findRunningTimerForUser(userId),

@@ -14,6 +14,15 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.175.0] — 2026-12-14
+
+### Cambiado
+- La campana agrupa las notificaciones por asunto (ticket, tarea o conversación): una fila con el resumen («Ana te mencionó · 3 comentarios · cambió a En revisión») que se marca leída de una vez. El número de la campana cuenta asuntos con novedades.
+- Abrir un ticket, una tarea o una conversación del chat marca como leídas sus notificaciones.
+
+### Corregido
+- En el dispositivo, un aviso push reemplazaba a otro del mismo tipo aunque fuera de otro ticket, tarea o conversación. Ahora cada asunto tiene su propio aviso.
+
 ## [1.174.0] — 2026-12-11
 
 ### Añadido

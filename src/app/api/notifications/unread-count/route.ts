@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { countUnreadSubjects } from "@/lib/notification-read";
 
 export const maxDuration = 10;
 
@@ -18,9 +18,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const count = await prisma.notification.count({
-    where: { userId: session.user.id, isRead: false },
-  });
+  const count = await countUnreadSubjects(session.user.id);
 
   return NextResponse.json({ count }, { headers: { "Cache-Control": "no-store" } });
 }
