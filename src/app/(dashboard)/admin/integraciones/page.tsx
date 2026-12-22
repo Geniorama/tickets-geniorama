@@ -107,7 +107,7 @@ export default async function IntegracionesPage() {
     },
     {
       id: "briefs",
-      icon: <FileInput style={icon("#7c3aed")} />,
+      icon: <FileInput style={icon("var(--tone-purple-fg)")} />,
       title: "Briefs a tickets",
       purpose: "Convierten cada brief que llega por n8n en un ticket ya asignado.",
       example: "Brief de «sitio web» → ticket para el equipo de desarrollo.",
@@ -231,7 +231,7 @@ export default async function IntegracionesPage() {
 
         <IntegrationSection
           id="briefs"
-          icon={<FileInput style={icon("#7c3aed")} />}
+          icon={<FileInput style={icon("var(--tone-purple-fg)")} />}
           title="Briefs a tickets"
           intro="Cuando un cliente llena un brief, n8n lo manda aquí y se convierte en un ticket con responsable, prioridad y fecha según su tipo."
         >

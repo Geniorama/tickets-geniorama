@@ -14,6 +14,13 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.175.1] — 2026-12-22
+
+### Corregido
+- En modo oscuro, los enlaces de los comentarios salían en un magenta oscuro casi invisible, y las menciones y los enlaces tomaban los colores del tema del sistema operativo en vez del de la app.
+- Avisos y etiquetas que no se leían en modo oscuro: horas agotadas en Mis planes, avisos del ticket, mensajes de error en Conversaciones, avisos y conflictos de agenda al crear una tarea, la etiqueta «Abonada» en Mi facturación y la nota de Google Chat.
+- Los proyectos privados (candado, etiqueta y caja de miembros), las columnas del kanban y el estado «Anulado» ya no salen como cajas claras en modo oscuro.
+
 ## [1.175.0] — 2026-12-14
 
 ### Cambiado

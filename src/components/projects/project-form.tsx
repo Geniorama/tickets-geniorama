@@ -198,8 +198,8 @@ export function ProjectForm({ companies, staffUsers, allUsers = [], project }: P
               fontWeight: 500,
               border: "none",
               cursor: "pointer",
-              backgroundColor: isPrivate ? "#fdf4ff" : "var(--app-card-bg)",
-              color: isPrivate ? "#7c3aed" : "var(--app-text-muted)",
+              backgroundColor: isPrivate ? "var(--tone-purple-bg)" : "var(--app-card-bg)",
+              color: isPrivate ? "var(--tone-purple-fg)" : "var(--app-text-muted)",
               transition: "background 0.15s",
             }}
           >
@@ -216,18 +216,18 @@ export function ProjectForm({ companies, staffUsers, allUsers = [], project }: P
               display: "flex",
               flexDirection: "column",
               gap: "0.75rem",
-              backgroundColor: "#fdf4ff",
+              backgroundColor: "var(--tone-purple-bg)",
             }}
           >
-            <p style={{ margin: 0, fontSize: "0.8125rem", color: "#7c3aed" }}>
+            <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--tone-purple-fg)" }}>
               Solo los usuarios seleccionados podrán ver este proyecto. Los administradores siempre tienen acceso.
             </p>
 
             {allUsers.length > 0 && (
               <div>
-                <label style={{ ...labelStyle, color: "#7c3aed" }}>Agregar usuario</label>
+                <label style={{ ...labelStyle, color: "var(--tone-purple-fg)" }}>Agregar usuario</label>
                 <select
-                  style={{ ...inputStyle, borderColor: "#c4b5fd" }}
+                  style={{ ...inputStyle, borderColor: "var(--tone-purple-bd)" }}
                   value=""
                   onChange={(e) => { addMember(e.target.value); e.target.value = ""; }}
                 >
@@ -251,8 +251,8 @@ export function ProjectForm({ companies, staffUsers, allUsers = [], project }: P
                       alignItems: "center",
                       gap: "0.25rem",
                       fontSize: "0.8125rem",
-                      backgroundColor: "#ede9fe",
-                      color: "#5b21b6",
+                      backgroundColor: "var(--tone-purple-bg)",
+                      color: "var(--tone-purple-fg)",
                       borderRadius: "9999px",
                       padding: "0.2rem 0.625rem 0.2rem 0.75rem",
                       fontWeight: 500,
@@ -262,7 +262,7 @@ export function ProjectForm({ companies, staffUsers, allUsers = [], project }: P
                     <button
                       type="button"
                       onClick={() => removeMember(u.id)}
-                      style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", color: "#7c3aed" }}
+                      style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", color: "var(--tone-purple-fg)" }}
                     >
                       <X style={{ width: "0.75rem", height: "0.75rem" }} />
                     </button>

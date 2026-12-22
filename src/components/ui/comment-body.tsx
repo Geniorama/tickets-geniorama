@@ -103,7 +103,10 @@ const components: Components = {
     }
     if (href?.startsWith(MENTION_HREF)) {
       return (
-        <span className="inline-block rounded px-1 font-semibold text-[0.875em] bg-pink-100 text-pink-700 dark:bg-pink-500/10 dark:text-pink-300">
+        <span
+          className="inline-block rounded px-1 font-semibold text-[0.875em]"
+          style={{ color: "var(--mention-fg)", backgroundColor: "var(--mention-bg)" }}
+        >
           {children}
         </span>
       );
@@ -115,7 +118,7 @@ const components: Components = {
         href={href}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className="underline underline-offset-2 text-indigo-600 hover:text-indigo-800 dark:text-indigo-300 dark:hover:text-indigo-200"
+        className="underline underline-offset-2 text-[var(--app-link)] hover:text-[var(--app-link-hover)]"
       >
         {children}
       </a>

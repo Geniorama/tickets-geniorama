@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* `dark:` sigue el tema de la app (oscuro salvo html.light), no el del sistema
+   operativo: si no, un usuario en modo claro con el sistema en oscuro (o al
+   revés) recibía los colores del tema contrario. */
+@custom-variant dark (&:where(html:not(.light), html:not(.light) *));
+
 /* ── Qanelas (coloca los archivos en /public/fonts/) ── */
 @font-face {
   font-family: 'Qanelas';
@@ -77,6 +82,7 @@
   /* ── Colores de estado (modo oscuro por defecto) ── */
   --color-green-50:  color-mix(in srgb, #4ade80 12%, transparent);
   --color-green-100: color-mix(in srgb, #4ade80 20%, transparent);
+  --color-green-200: color-mix(in srgb, #4ade80 30%, transparent);
   --color-green-600: #4ade80;
   --color-green-700: #4ade80;
   --color-green-800: #86efac;
@@ -84,6 +90,7 @@
   --color-amber-50:  color-mix(in srgb, #fbbf24 12%, transparent);
   --color-amber-100: color-mix(in srgb, #fbbf24 20%, transparent);
   --color-amber-200: color-mix(in srgb, #fbbf24 30%, transparent);
+  --color-amber-300: color-mix(in srgb, #fbbf24 45%, transparent);
   --color-amber-700: #fbbf24;
   --color-amber-800: #f59e0b;
 
@@ -92,10 +99,15 @@
   --color-red-200: color-mix(in srgb, #f87171 30%, transparent);
   --color-red-600: #f87171;
   --color-red-700: #fca5a5;
+  --color-red-800: #fca5a5;
+  --color-red-900: #fecaca;
 
   --color-orange-50:  color-mix(in srgb, #fb923c 12%, transparent);
   --color-orange-100: color-mix(in srgb, #fb923c 20%, transparent);
+  --color-orange-200: color-mix(in srgb, #fb923c 30%, transparent);
+  --color-orange-600: #fb923c;
   --color-orange-700: #fb923c;
+  --color-orange-800: #fdba74;
 
   --color-blue-50:  color-mix(in srgb, #60a5fa 12%, transparent);
   --color-blue-100: color-mix(in srgb, #60a5fa 20%, transparent);
@@ -104,6 +116,13 @@
   --color-purple-50:  color-mix(in srgb, #c084fc 12%, transparent);
   --color-purple-100: color-mix(in srgb, #c084fc 20%, transparent);
   --color-purple-700: #c084fc;
+
+  /* Slate: pastillas neutras (estado «Anulado», columnas del kanban) */
+  --color-slate-50:  color-mix(in srgb, #94a3b8 10%, transparent);
+  --color-slate-100: color-mix(in srgb, #94a3b8 16%, transparent);
+  --color-slate-200: color-mix(in srgb, #94a3b8 28%, transparent);
+  --color-slate-600: #a7b3c9;
+  --color-slate-700: #cbd5e1;
 }
 
 /* ── Variables de layout — modo oscuro por defecto ── */
@@ -130,6 +149,11 @@
   --ref-fg:             #c7d2fe;
   --ref-bg:             rgba(129, 140, 248, 0.16);
   --ref-bd:             rgba(165, 180, 252, 0.35);
+  /* Enlaces dentro de texto (comentarios, avisos) y menciones @ */
+  --app-link:           #a5b4fc;
+  --app-link-hover:     #c7d2fe;
+  --mention-fg:         #ff8cc6;
+  --mention-bg:         rgba(253, 19, 132, 0.14);
   --app-input-text:     #d4daee;
   --app-placeholder:    #5f6c98;
   --app-scrollbar-track: #0f1538;
@@ -188,6 +212,7 @@ html.light {
   /* Estado — colores estándar modo claro */
   --color-green-50:  #f0fdf4;
   --color-green-100: #dcfce7;
+  --color-green-200: #bbf7d0;
   --color-green-600: #16a34a;
   --color-green-700: #15803d;
   --color-green-800: #166534;
@@ -195,6 +220,7 @@ html.light {
   --color-amber-50:  #fffbeb;
   --color-amber-100: #fef3c7;
   --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
   --color-amber-700: #b45309;
   --color-amber-800: #92400e;
 
@@ -203,10 +229,15 @@ html.light {
   --color-red-200: #fecaca;
   --color-red-600: #dc2626;
   --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
 
   --color-orange-50:  #fff7ed;
   --color-orange-100: #ffedd5;
+  --color-orange-200: #fed7aa;
+  --color-orange-600: #ea580c;
   --color-orange-700: #c2410c;
+  --color-orange-800: #9a3412;
 
   --color-blue-50:  #eff6ff;
   --color-blue-100: #dbeafe;
@@ -215,6 +246,12 @@ html.light {
   --color-purple-50:  #faf5ff;
   --color-purple-100: #f3e8ff;
   --color-purple-700: #7e22ce;
+
+  --color-slate-50:  #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
 
   /* Variables de layout — modo claro */
   --app-body-bg:        #f0f4ff;
@@ -237,6 +274,10 @@ html.light {
   --ref-fg:             #4338ca;
   --ref-bg:             #ffffff;
   --ref-bd:             #c7d2fe;
+  --app-link:           #4338ca;
+  --app-link-hover:     #312e81;
+  --mention-fg:         #be185d;
+  --mention-bg:         #fce7f3;
   --app-input-text:     #1a1a3e;
   --app-placeholder:    #9aa5c8;
   --app-scrollbar-track: #dde5ff;

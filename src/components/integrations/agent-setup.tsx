@@ -43,14 +43,14 @@ export function AgentSetupPanel({ setup }: { setup: AgentSetup }) {
       title: "Un plan vigente que lo incluya",
       detail: setup.companies.length > 0
         ? `${setup.companies.length} empresa(s): ${setup.companies.map((c) => c.name).join(", ")}.`
-        : <>Ningún plan vigente tiene marcado «Agente IA de atención». Se activa en <Link href="/admin/plans" style={{ color: "#6366f1" }}>Planes</Link>.</>,
+        : <>Ningún plan vigente tiene marcado «Agente IA de atención». Se activa en <Link href="/admin/plans" style={{ color: "var(--app-link)" }}>Planes</Link>.</>,
     },
     {
       done: setup.keys.length > 0,
       title: "Una llave del equipo con el permiso «Agente de atención a clientes»",
       detail: setup.keys.length > 0
         ? setup.keys.map((k) => `${k.label} (${k.owner}) · ${k.lastUsedAt ? `último uso ${formatDateTime(k.lastUsedAt)}` : "sin usar todavía"}`).join(" — ")
-        : <>Créala abajo, en <a href="#llaves" style={{ color: "#6366f1" }}>Llaves de API</a>, atada a una cuenta del equipo creada para el agente.</>,
+        : <>Créala abajo, en <a href="#llaves" style={{ color: "var(--app-link)" }}>Llaves de API</a>, atada a una cuenta del equipo creada para el agente.</>,
     },
     {
       done: setup.secretConfigured,
@@ -80,7 +80,7 @@ export function AgentSetupPanel({ setup }: { setup: AgentSetup }) {
         </ul>
         <p style={{ margin: "0.875rem 0 0", fontSize: "0.75rem", color: "var(--app-text-muted)", lineHeight: 1.5 }}>
           El workflow (canal de Meta, modelo e instrucciones) vive en n8n y no se ve desde aquí. Cómo montarlo:{" "}
-          <Link href="/admin/integraciones/api" style={{ color: "#6366f1" }}>guía, sección 3</Link>.
+          <Link href="/admin/integraciones/api" style={{ color: "var(--app-link)" }}>guía, sección 3</Link>.
         </p>
       </div>
 

@@ -79,7 +79,7 @@ export function ProjectList({
               >
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.375rem" }}>
                   <span style={{ fontWeight: 600, color: "var(--app-body-text)", fontSize: "0.875rem", lineHeight: 1.4, display: "inline-flex", alignItems: "center", gap: "0.375rem" }}>
-                    {project.isPrivate && <Lock style={{ width: "0.75rem", height: "0.75rem", color: "#7c3aed" }} />}
+                    {project.isPrivate && <Lock style={{ width: "0.75rem", height: "0.75rem", color: "var(--tone-purple-fg)" }} />}
                     {project.name}
                   </span>
                   {!hasSwitch(project) && <ProjectStatusBadge project={project} />}
@@ -149,7 +149,7 @@ export function ProjectList({
                       href={`/proyectos/${project.id}`}
                       style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", fontWeight: 500, color: "var(--app-body-text)", textDecoration: "none" }}
                     >
-                      {project.isPrivate && <Lock style={{ width: "0.75rem", height: "0.75rem", color: "#7c3aed" }} />}
+                      {project.isPrivate && <Lock style={{ width: "0.75rem", height: "0.75rem", color: "var(--tone-purple-fg)" }} />}
                       {project.name}
                     </Link>
                   </td>
@@ -237,7 +237,7 @@ export function ProjectList({
               </h3>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 {project.isPrivate && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.6875rem", fontWeight: 600, color: "#7c3aed", backgroundColor: "#ede9fe", borderRadius: "0.25rem", padding: "0.15rem 0.4rem" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.6875rem", fontWeight: 600, color: "var(--tone-purple-fg)", backgroundColor: "var(--tone-purple-bg)", borderRadius: "0.25rem", padding: "0.15rem 0.4rem" }}>
                     <Lock style={{ width: "0.625rem", height: "0.625rem" }} />
                     Privado
                   </span>

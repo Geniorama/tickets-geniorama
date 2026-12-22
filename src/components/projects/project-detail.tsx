@@ -212,7 +212,7 @@ export function ProjectDetail({
               <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
                 {project.name}
                 {project.isPrivate && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.75rem", fontWeight: 600, color: "#7c3aed", backgroundColor: "#ede9fe", borderRadius: "0.375rem", padding: "0.2rem 0.5rem", verticalAlign: "middle" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.75rem", fontWeight: 600, color: "var(--tone-purple-fg)", backgroundColor: "var(--tone-purple-bg)", borderRadius: "0.375rem", padding: "0.2rem 0.5rem", verticalAlign: "middle" }}>
                     <Lock style={{ width: "0.75rem", height: "0.75rem" }} />
                     Privado
                   </span>

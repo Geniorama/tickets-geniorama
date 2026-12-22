@@ -722,10 +722,10 @@ export function TaskForm({ projectId, projects, staffUsers, reviewerCandidates =
           </p>
           <ul style={{ margin: "0 0 0.75rem 1rem", padding: 0, listStyle: "disc" }}>
             {created.warnings.map((w, i) => (
-              <li key={i} style={{ fontSize: "0.8125rem", color: "#78350f", marginBottom: "0.25rem" }}>{w}</li>
+              <li key={i} style={{ fontSize: "0.8125rem", color: "var(--tone-amber-fg)", marginBottom: "0.25rem" }}>{w}</li>
             ))}
           </ul>
-          <p style={{ fontSize: "0.8125rem", color: "#78350f", margin: "0 0 0.75rem" }}>
+          <p style={{ fontSize: "0.8125rem", color: "var(--tone-amber-fg)", margin: "0 0 0.75rem" }}>
             No la vuelvas a crear: completa lo que falte desde la tarea.
           </p>
           <Link
@@ -767,7 +767,7 @@ export function TaskForm({ projectId, projects, staffUsers, reviewerCandidates =
           </p>
           <ul style={{ margin: "0 0 0.75rem 1rem", padding: 0, listStyle: "disc" }}>
             {conflicts.map((c) => (
-              <li key={c.taskId} style={{ fontSize: "0.8125rem", color: "#78350f", marginBottom: "0.25rem" }}>
+              <li key={c.taskId} style={{ fontSize: "0.8125rem", color: "var(--tone-amber-fg)", marginBottom: "0.25rem" }}>
                 <strong>{c.taskTitle}</strong> — {c.projectName}
                 {(c.startDate || c.dueDate) && (
                   <span style={{ color: "var(--tone-amber-fg)" }}>

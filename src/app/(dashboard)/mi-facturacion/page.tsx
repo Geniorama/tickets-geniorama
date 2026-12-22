@@ -13,10 +13,10 @@ import { formatDate } from "@/lib/format-date";
 
 export const metadata = { title: "Mi facturación" };
 
-const ESTADO: Record<EstadoFactura, { label: string; color: string }> = {
-  PENDIENTE: { label: "Pendiente", color: "var(--tone-amber-fg)" },
-  ABONADA:   { label: "Abonada",   color: "#2563eb" },
-  PAGADA:    { label: "Pagada",    color: "#16a34a" },
+const ESTADO: Record<EstadoFactura, { label: string; tone: "amber" | "blue" | "green" }> = {
+  PENDIENTE: { label: "Pendiente", tone: "amber" },
+  ABONADA:   { label: "Abonada",   tone: "blue" },
+  PAGADA:    { label: "Pagada",    tone: "green" },
 };
 
 const card: React.CSSProperties = {
@@ -121,7 +121,7 @@ function Factura({ f, conEmpresa }: { f: FacturaDeCliente; conEmpresa: boolean }
         </div>
 
         <div style={{ textAlign: "right" }}>
-          <span style={{ fontSize: "0.6875rem", fontWeight: 600, padding: "0.15rem 0.5rem", borderRadius: "9999px", backgroundColor: `${e.color}1a`, color: e.color }}>
+          <span style={{ fontSize: "0.6875rem", fontWeight: 600, padding: "0.15rem 0.5rem", borderRadius: "9999px", backgroundColor: `var(--tone-${e.tone}-bg)`, color: `var(--tone-${e.tone}-fg)` }}>
             {e.label}
           </span>
           <p style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--app-body-text)", margin: "0.35rem 0 0" }}>

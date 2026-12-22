@@ -336,10 +336,10 @@ function Instructions() {
               marginTop: "1rem",
               padding: "0.75rem 1rem",
               borderRadius: "0.5rem",
-              backgroundColor: "#fef9c3",
-              border: "1px solid #fde047",
+              backgroundColor: "var(--tone-amber-bg)",
+              border: "1px solid var(--tone-amber-bd)",
               fontSize: "0.8125rem",
-              color: "#854d0e",
+              color: "var(--tone-amber-fg)",
             }}
           >
             <strong>Nota:</strong> Si la opción «Add webhooks» no aparece, un administrador de Google Workspace debe habilitarla en{" "}
@@ -347,7 +347,7 @@ function Instructions() {
               href="https://admin.google.com"
               target="_blank"
               rel="noopener noreferrer"
-              style={{ color: "#854d0e", display: "inline-flex", alignItems: "center", gap: "0.2rem" }}
+              style={{ color: "inherit", display: "inline-flex", alignItems: "center", gap: "0.2rem" }}
             >
               admin.google.com <ExternalLink style={{ width: "0.75rem", height: "0.75rem" }} />
             </a>
