@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/test?sslmode=disable tsx --test src/lib/inbound/inbound.test.ts",
+    "test": "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/test?sslmode=disable tsx --test src/lib/inbound/*.test.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

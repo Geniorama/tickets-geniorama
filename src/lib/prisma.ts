@@ -11,11 +11,11 @@ function sslFor(url: string): { rejectUnauthorized: boolean } | false {
   return /[?&]sslmode=disable\b/.test(url) ? false : { rejectUnauthorized: false };
 }
 
-function createPrismaClient() {
+export function createPrismaClient(poolSize = 10) {
   const connectionString = process.env.DATABASE_URL!;
   const adapter = new PrismaPg({
     connectionString,
-    max: 10,
+    max: poolSize,
     ssl: sslFor(connectionString),
   });
   return new PrismaClient({
