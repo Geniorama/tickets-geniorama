@@ -14,6 +14,20 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.176.1] — 2026-12-23
+
+### Corregido
+- El correo de confirmación de un ticket inbound escapa el nombre y el título, igual que el resto de plantillas.
+- Los adjuntos por URL solo se descargan por HTTPS público: se bloquean destinos internos, loopback, link-local y metadatos, también tras un redirect, y el tamaño máximo se aplica mientras se lee el cuerpo.
+- El cliente asociado a un ticket de correo o WhatsApp ya no queda como revisor de su propio borrador.
+- El emparejamiento por `User.email` no distingue mayúsculas, igual que el CRM.
+- El enlace de confirmación abre para el cliente y su empresa. Si no hubo coincidencia, el mensaje lleva el código y no un enlace que respondería 404.
+- Un reintento de n8n retoma adjuntos o el correo si el alta quedó a medias, en vez de devolver el ticket incompleto.
+- `externalRef` queda acotado por canal y el consecutivo `(prefijo, número)` no se duplica si dos webhooks coinciden.
+- Las notas `.aac` se transcriben y un video `.webm` ya no se trata como nota de voz.
+- Los JID `@lid` y `@g.us` de Evolution API no se guardan como teléfono.
+- Un `originChannel` inválido en el listado de tickets se ignora.
+
 ## [1.176.0] — 2026-12-23
 
 ### Añadido

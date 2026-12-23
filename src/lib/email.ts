@@ -1,4 +1,5 @@
 import { SendMailClient } from "zeptomail";
+import { escapeHtml } from "@/lib/html";
 
 const client = new SendMailClient({
   url: "api.zeptomail.com/",
@@ -46,39 +47,58 @@ export async function sendInvitationEmail(to: Recipient, setPasswordUrl: string)
   });
 }
 
-export async function sendInboundTicketConfirmationEmail(
+export function buildInboundTicketConfirmationHtml(
   to: Recipient,
-  ticket: { code: string; title: string; url: string; channelLabel: string },
-) {
-  await client.sendMail({
-    from: FROM,
-    to: [{ email_address: { address: to.email, name: to.name } }],
-    subject: `Recibimos tu solicitud — ${ticket.code}`,
-    htmlbody: `
-      <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; color: #1f2937;">
-        <div style="background: #4f46e5; padding: 24px 32px; border-radius: 8px 8px 0 0;">
-          <h1 style="margin: 0; color: #ffffff; font-size: 20px;">Geniorama Tickets</h1>
-        </div>
-        <div style="background: #ffffff; padding: 32px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
-          <p style="margin-top: 0;">Hola <strong>${to.name}</strong>,</p>
-          <p>Recibimos tu mensaje por <strong>${ticket.channelLabel}</strong> y abrimos un ticket de soporte.</p>
-          <p style="background: #f5f3ff; border-left: 4px solid #4f46e5; padding: 12px 16px; border-radius: 0 6px 6px 0; margin: 24px 0;">
-            <strong>${ticket.code}</strong><br>
-            ${ticket.title}
-          </p>
+  ticket: { code: string; title: string; url: string | null; channelLabel: string },
+): string {
+  const name = escapeHtml(to.name);
+  const channelLabel = escapeHtml(ticket.channelLabel);
+  const code = escapeHtml(ticket.code);
+  const title = escapeHtml(ticket.title);
+  const url = ticket.url ? escapeHtml(ticket.url) : null;
+  const linkBlock = url
+    ? `
           <div style="text-align: center; margin: 32px 0;">
-            <a href="${ticket.url}"
+            <a href="${url}"
                style="background: #4f46e5; color: #ffffff; padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: bold; font-size: 15px;">
               Ver ticket
             </a>
           </div>
           <p style="color: #6b7280; font-size: 13px;">
             El equipo lo revisará y te avisará cuando esté en atención.<br>
-            <a href="${ticket.url}" style="color: #4f46e5; word-break: break-all;">${ticket.url}</a>
-          </p>
+            <a href="${url}" style="color: #4f46e5; word-break: break-all;">${url}</a>
+          </p>`
+    : `
+          <p style="color: #6b7280; font-size: 13px;">
+            El equipo lo revisará y te contactará. Conserva el código ${code} por si necesitas mencionarlo.
+          </p>`;
+
+  return `
+      <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; color: #1f2937;">
+        <div style="background: #4f46e5; padding: 24px 32px; border-radius: 8px 8px 0 0;">
+          <h1 style="margin: 0; color: #ffffff; font-size: 20px;">Geniorama Tickets</h1>
+        </div>
+        <div style="background: #ffffff; padding: 32px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
+          <p style="margin-top: 0;">Hola <strong>${name}</strong>,</p>
+          <p>Recibimos tu mensaje por <strong>${channelLabel}</strong> y abrimos un ticket de soporte.</p>
+          <p style="background: #f5f3ff; border-left: 4px solid #4f46e5; padding: 12px 16px; border-radius: 0 6px 6px 0; margin: 24px 0;">
+            <strong>${code}</strong><br>
+            ${title}
+          </p>${linkBlock}
         </div>
       </div>
-    `,
+    `;
+}
+
+export async function sendInboundTicketConfirmationEmail(
+  to: Recipient,
+  ticket: { code: string; title: string; url: string | null; channelLabel: string },
+) {
+  await client.sendMail({
+    from: FROM,
+    to: [{ email_address: { address: to.email, name: to.name } }],
+    subject: `Recibimos tu solicitud — ${ticket.code}`,
+    htmlbody: buildInboundTicketConfirmationHtml(to, ticket),
   });
 }
 
@@ -331,8 +351,7 @@ export async function sendBillingReminderEmail(
   });
 }
 
-const escapar = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const escapar = escapeHtml;
 
 /**
  * Aviso interno de Facturación (cobro nuevo, cambio de estado, abono). Va a

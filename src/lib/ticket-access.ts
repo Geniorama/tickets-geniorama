@@ -14,8 +14,9 @@ import type { Prisma, Role, TicketOriginChannel } from "@/generated/prisma";
  * modificar su checklist, incluso el de otra empresa.
  *
  *   · Borrador de la app → solo su creador, sea staff o no.
- *   · Borrador de correo/WhatsApp → el equipo (bandeja de entrada) y el
- *     cliente asociado, para que el enlace de confirmación abra.
+ *   · Borrador de correo/WhatsApp → el equipo (bandeja de entrada) y, si hay
+ *     cliente asociado, ese cliente y sus compañeros de empresa. El filtro de
+ *     empresa lo aplica quien llama (`canAccessTicket` / el listado).
  *   · Staff    → todos los demás.
  *   · Cliente  → los que creó, o aquellos cuyo cliente asignado pertenece a
  *                alguna de sus empresas.
@@ -28,7 +29,13 @@ export function ticketDraftVisibilityWhere(userId: string, staff: boolean): Pris
       { isDraft: false },
       { createdById: userId },
       ...(staff ? [{ isDraft: true, originChannel: { in: ["EMAIL", "WHATSAPP"] as TicketOriginChannel[] } }] : []),
-      ...(!staff ? [{ isDraft: true, originChannel: { in: ["EMAIL", "WHATSAPP"] as TicketOriginChannel[] }, clientId: userId }] : []),
+      ...(!staff
+        ? [{
+            isDraft: true,
+            originChannel: { in: ["EMAIL", "WHATSAPP"] as TicketOriginChannel[] },
+            clientId: { not: null },
+          }]
+        : []),
     ],
   };
 }
@@ -42,7 +49,9 @@ export function canViewTicketDraft(
   if (ticket.createdById === userId) return true;
   if (!isInboundOrigin(ticket.originChannel)) return false;
   if (staff) return true;
-  return ticket.clientId === userId;
+  // Sin cliente asociado el borrador no es de ninguna empresa: el enlace de
+  // confirmación no se envía y un cliente autenticado no debe abrirlo.
+  return Boolean(ticket.clientId);
 }
 
 export async function canAccessTicket(

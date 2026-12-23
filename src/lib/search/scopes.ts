@@ -164,7 +164,7 @@ export async function visibleTicketWhere(viewer: Viewer): Promise<Prisma.TicketW
       { createdById: viewer.id },
       ...(isStaff(viewer.role)
         ? [{ isDraft: true, originChannel: { in: ["EMAIL" as const, "WHATSAPP" as const] } }]
-        : [{ isDraft: true, originChannel: { in: ["EMAIL" as const, "WHATSAPP" as const] }, clientId: viewer.id }]),
+        : [{ isDraft: true, originChannel: { in: ["EMAIL" as const, "WHATSAPP" as const] }, clientId: { not: null } }]),
     ],
   };
 

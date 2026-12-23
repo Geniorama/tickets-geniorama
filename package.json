@@ -1,6 +1,6 @@
 {
   "name": "geniorama-tickets",
-  "version": "1.176.0",
+  "version": "1.176.1",
   "private": true,
   "scripts": {
     "predev": "node scripts/copy-swagger-ui.mjs",
@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/test?sslmode=disable tsx --test src/lib/inbound/inbound.test.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

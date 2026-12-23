@@ -20,6 +20,11 @@ import { inboundFileFromInput, isAudioMime } from "@/lib/inbound/files";
 import { inboundFallbackAuthor, matchInboundSender, normalizeEmail } from "@/lib/inbound/match";
 import type { NormalizedInbound } from "@/lib/inbound/payload";
 import { splitAudioAttachments } from "@/lib/inbound/payload";
+import {
+  inboundChannelLabel,
+  inboundConfirmationMessage,
+  inboundPortalUrl,
+} from "@/lib/inbound/confirmation";
 
 export type InboundCreateResult =
   | {
@@ -36,21 +41,57 @@ export type InboundCreateResult =
     }
   | { ok: false; status: number; error: string };
 
-function confirmationMessage(opts: {
-  name: string;
-  code: string;
-  url: string;
-  channel: TicketOriginChannel;
-}): string {
-  const canal = opts.channel === "WHATSAPP" ? "WhatsApp" : "correo";
-  return (
-    `Hola ${opts.name}, recibimos tu mensaje por ${canal}. ` +
-    `Tu ticket es ${opts.code}. Puedes seguirlo aquí: ${opts.url}`
-  );
-}
+const TICKET_LOOKUP = {
+  id: true,
+  prefix: true,
+  number: true,
+  title: true,
+  originChannel: true,
+  inboundName: true,
+  inboundEmail: true,
+  clientId: true,
+  createdById: true,
+  isDraft: true,
+  inboundReadyAt: true,
+  inboundConfirmationSentAt: true,
+  client: { select: { name: true, email: true } },
+} as const;
+
+type InboundTicketRow = {
+  id: string;
+  prefix: string | null;
+  number: number;
+  title: string;
+  originChannel: TicketOriginChannel;
+  inboundName: string | null;
+  inboundEmail: string | null;
+  clientId: string | null;
+  createdById: string;
+  isDraft: boolean;
+  inboundReadyAt: Date | null;
+  inboundConfirmationSentAt: Date | null;
+  client: { name: string; email: string } | null;
+};
 
 function channelLabel(channel: TicketOriginChannel): string {
-  return channel === "WHATSAPP" ? "WhatsApp" : "correo";
+  return inboundChannelLabel(channel);
+}
+
+function scopedExternalRef(channel: "EMAIL" | "WHATSAPP", ref: string): string {
+  if (ref.startsWith("EMAIL:") || ref.startsWith("WHATSAPP:")) return ref;
+  return `${channel}:${ref}`;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
+}
+
+function uniqueTargets(err: unknown): string[] {
+  if (typeof err !== "object" || err === null || !("meta" in err)) return [];
+  const target = (err as { meta?: { target?: unknown } }).meta?.target;
+  if (Array.isArray(target)) return target.map(String);
+  if (typeof target === "string") return [target];
+  return [];
 }
 
 function buildDescription(opts: {
@@ -90,63 +131,46 @@ function buildDescription(opts: {
   return blocks.join("\n\n") || "(Sin texto)";
 }
 
-function existingResponse(
-  ticket: {
-    id: string;
-    prefix: string | null;
-    number: number;
-    originChannel: TicketOriginChannel;
-    inboundName: string | null;
-    clientId: string | null;
-    client: { name: string } | null;
-    isDraft: boolean;
-  },
+function resultFromTicket(
+  ticket: InboundTicketRow,
+  opts: { duplicate: boolean; confirmationEmailSent: boolean },
 ): InboundCreateResult {
   const code = ticketCode(ticket.prefix, ticket.number);
-  const url = `${APP_URL}/tickets/${ticket.id}`;
+  const portalUrl = inboundPortalUrl(APP_URL, ticket.id, ticket.clientId);
   const name = ticket.client?.name ?? ticket.inboundName ?? "ahí";
   return {
     ok: true,
-    duplicate: true,
+    duplicate: opts.duplicate,
     ticketId: ticket.id,
     code,
-    url,
+    url: portalUrl ?? `${APP_URL}/tickets/${ticket.id}`,
     channel: ticket.originChannel,
-    confirmationMessage: confirmationMessage({ name, code, url, channel: ticket.originChannel }),
-    confirmationEmailSent: false,
+    confirmationMessage: inboundConfirmationMessage({
+      name,
+      code,
+      url: portalUrl,
+      channel: ticket.originChannel,
+    }),
+    confirmationEmailSent: opts.confirmationEmailSent,
     matchedClientId: ticket.clientId,
     isDraft: ticket.isDraft,
   };
 }
 
-export async function createInboundDraftTicket(
-  channel: "EMAIL" | "WHATSAPP",
-  data: NormalizedInbound,
-): Promise<InboundCreateResult> {
-  if (data.externalRef) {
-    const existing = await prisma.ticket.findUnique({
-      where: { externalRef: data.externalRef },
-      select: {
-        id: true,
-        prefix: true,
-        number: true,
-        originChannel: true,
-        inboundName: true,
-        clientId: true,
-        isDraft: true,
-        client: { select: { name: true } },
-      },
-    });
-    if (existing) return existingResponse(existing);
-  }
+async function findByExternalRef(channel: "EMAIL" | "WHATSAPP", ref: string): Promise<InboundTicketRow | null> {
+  const scoped = scopedExternalRef(channel, ref);
+  return prisma.ticket.findFirst({
+    where: { OR: [{ externalRef: scoped }, { externalRef: ref }] },
+    select: TICKET_LOOKUP,
+  });
+}
 
-  const match = await matchInboundSender({ email: data.senderEmail, phone: data.senderPhone });
-  const fallback = match.clientId ? null : await inboundFallbackAuthor();
-  const createdById = match.clientId ?? fallback?.id;
-  if (!createdById) {
-    return { ok: false, status: 500, error: "No hay un administrador activo al que atribuir el ticket" };
-  }
-
+async function loadInboundFiles(data: NormalizedInbound): Promise<{
+  loadedAudio: File[];
+  loadedFiles: File[];
+  loadErrors: string[];
+  transcriptions: string[];
+}> {
   const { audio, rest } = splitAudioAttachments(data.attachments);
   const loadedAudio: File[] = [];
   const loadedFiles: File[] = [];
@@ -171,10 +195,240 @@ export async function createInboundDraftTicket(
     else transcriptions.push(`_(No se pudo transcribir «${file.name}»: ${result.error})_`);
   }
 
+  return { loadedAudio, loadedFiles, loadErrors, transcriptions };
+}
+
+async function storeAttachments(opts: {
+  ticketId: string;
+  createdById: string;
+  files: File[];
+}): Promise<string[]> {
+  if (opts.files.length === 0) return [];
+  try {
+    const uploaded = await addFileAttachments({
+      entityType: "TICKET",
+      entityId: opts.ticketId,
+      storageKey: opts.ticketId,
+      files: opts.files,
+      uploadedById: opts.createdById,
+    });
+    return uploaded.errors;
+  } catch (err) {
+    console.error("[integrations:inbound] attachment upload failed", err);
+    return ["No se pudieron guardar los adjuntos"];
+  }
+}
+
+async function finalizeInboundTicket(opts: {
+  ticket: InboundTicketRow;
+  data: NormalizedInbound;
+  loadedAudio: File[];
+  loadedFiles: File[];
+  loadErrors: string[];
+  notifyTeam: boolean;
+}): Promise<{ confirmationEmailSent: boolean }> {
+  const existingAttachments = await prisma.attachment.count({
+    where: { entityType: "TICKET", entityId: opts.ticket.id },
+  });
+
+  const loadErrors = [...opts.loadErrors];
+  if (existingAttachments === 0) {
+    const uploadErrors = await storeAttachments({
+      ticketId: opts.ticket.id,
+      createdById: opts.ticket.createdById,
+      files: [...opts.loadedFiles, ...opts.loadedAudio],
+    });
+    loadErrors.push(...uploadErrors);
+  }
+
+  if (loadErrors.length > 0) {
+    const current = await prisma.ticket.findUnique({
+      where: { id: opts.ticket.id },
+      select: { description: true },
+    });
+    if (current && !current.description.includes("**Adjuntos no guardados**")) {
+      await prisma.ticket.update({
+        where: { id: opts.ticket.id },
+        data: {
+          description: `${current.description}\n\n**Adjuntos no guardados**\n${loadErrors.map((e) => `- ${e}`).join("\n")}`,
+        },
+      });
+    }
+  }
+
+  const code = ticketCode(opts.ticket.prefix, opts.ticket.number);
+  const path = `/tickets/${opts.ticket.id}`;
+  const portalUrl = inboundPortalUrl(APP_URL, opts.ticket.id, opts.ticket.clientId);
+  const displayName = opts.ticket.client?.name ?? opts.data.senderName ?? opts.ticket.inboundName ?? "ahí";
+  const confirmTo =
+    normalizeEmail(opts.ticket.client?.email) ??
+    opts.data.senderEmail ??
+    normalizeEmail(opts.ticket.inboundEmail);
+
+  let confirmationEmailSent = Boolean(opts.ticket.inboundConfirmationSentAt);
+  if (confirmTo && !opts.ticket.inboundConfirmationSentAt) {
+    try {
+      await sendInboundTicketConfirmationEmail(
+        { name: displayName, email: confirmTo },
+        {
+          code,
+          title: opts.ticket.title,
+          url: portalUrl,
+          channelLabel: channelLabel(opts.ticket.originChannel),
+        },
+      );
+      confirmationEmailSent = true;
+      await prisma.ticket.update({
+        where: { id: opts.ticket.id },
+        data: { inboundConfirmationSentAt: new Date() },
+      });
+    } catch (err) {
+      console.error("[integrations:inbound] confirmation email failed", err);
+    }
+  }
+
+  if (opts.notifyTeam) {
+    const admins = await prisma.user.findMany({
+      where: { role: "ADMINISTRADOR", isActive: true },
+      select: { id: true },
+    });
+    const fromLabel =
+      opts.data.senderName || opts.data.senderEmail || opts.data.senderPhone || "remitente desconocido";
+    await notifyMany(
+      admins.map((a) => a.id),
+      "ticket_new",
+      `Nuevo ticket por ${channelLabel(opts.ticket.originChannel)}`,
+      `${fromLabel} escribió: ${code} «${opts.ticket.title}» (borrador)`,
+      path,
+    );
+    await sendGChatNotification(
+      "ticket_new",
+      `Nuevo ticket por ${channelLabel(opts.ticket.originChannel)}`,
+      `${fromLabel} · ${code} · "${opts.ticket.title}" · borrador pendiente de publicar`,
+      path,
+    );
+  }
+
+  const attachmentsFailed = loadErrors.some((e) => e.includes("No se pudieron guardar"));
+  if (!attachmentsFailed) {
+    await prisma.ticket.update({
+      where: { id: opts.ticket.id },
+      data: { inboundReadyAt: new Date() },
+    });
+  } else {
+    console.error("[integrations:inbound] partial failure, retry can resume", {
+      ticketId: opts.ticket.id,
+      loadErrors,
+    });
+  }
+
+  return { confirmationEmailSent };
+}
+
+async function createTicketRow(opts: {
+  channel: "EMAIL" | "WHATSAPP";
+  data: NormalizedInbound;
+  title: string;
+  description: string;
+  createdById: string;
+  clientId: string | null;
+  planId: string | null;
+  siteId: string | null;
+  prefix: string;
+  reviewerId: string | null;
+  externalRef: string | null;
+}): Promise<{ ticket: InboundTicketRow; created: boolean }> {
+  const maxAttempts = 5;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const ticket = await prisma.$transaction(async (tx) => {
+        const last = await tx.ticket.findFirst({
+          where: { prefix: opts.prefix },
+          orderBy: { number: "desc" },
+          select: { number: true },
+        });
+        return tx.ticket.create({
+          data: {
+            title: opts.title,
+            description: opts.description,
+            status: "POR_ASIGNAR",
+            priority: "MEDIA",
+            isDraft: true,
+            originChannel: opts.channel,
+            createdById: opts.createdById,
+            clientId: opts.clientId,
+            planId: opts.planId,
+            siteId: opts.siteId,
+            prefix: opts.prefix,
+            number: (last?.number ?? 0) + 1,
+            inboundName: opts.data.senderName,
+            inboundEmail: opts.data.senderEmail,
+            inboundPhone: opts.data.senderPhone,
+            externalRef: opts.externalRef,
+            ...(opts.reviewerId ? { reviewers: { connect: [{ id: opts.reviewerId }] } } : {}),
+          },
+          select: TICKET_LOOKUP,
+        });
+      });
+      return { ticket, created: true };
+    } catch (err) {
+      lastError = err;
+      if (!isUniqueViolation(err)) throw err;
+      const targets = uniqueTargets(err);
+      const refClash = targets.some((t) => t.includes("external_ref") || t.includes("externalRef"));
+      if (refClash && opts.externalRef) {
+        const existing = await findByExternalRef(opts.channel, opts.data.externalRef ?? opts.externalRef);
+        if (existing) return { ticket: existing, created: false };
+      }
+      const numberClash = targets.some((t) => t.includes("prefix") || t.includes("number"));
+      if (numberClash || targets.length === 0) continue;
+      throw err;
+    }
+  }
+  throw lastError;
+}
+
+export async function createInboundDraftTicket(
+  channel: "EMAIL" | "WHATSAPP",
+  data: NormalizedInbound,
+): Promise<InboundCreateResult> {
+  if (data.externalRef) {
+    const existing = await findByExternalRef(channel, data.externalRef);
+    if (existing?.inboundReadyAt) {
+      return resultFromTicket(existing, {
+        duplicate: true,
+        confirmationEmailSent: Boolean(existing.inboundConfirmationSentAt),
+      });
+    }
+    if (existing) {
+      const loaded = await loadInboundFiles(data);
+      const finalized = await finalizeInboundTicket({
+        ticket: existing,
+        data,
+        ...loaded,
+        notifyTeam: false,
+      });
+      return resultFromTicket(existing, {
+        duplicate: true,
+        confirmationEmailSent: finalized.confirmationEmailSent,
+      });
+    }
+  }
+
+  const match = await matchInboundSender({ email: data.senderEmail, phone: data.senderPhone });
+  const fallback = match.clientId ? null : await inboundFallbackAuthor();
+  const createdById = match.clientId ?? fallback?.id;
+  if (!createdById) {
+    return { ok: false, status: 500, error: "No hay un administrador activo al que atribuir el ticket" };
+  }
+
+  const loaded = await loadInboundFiles(data);
+
   const titleSource =
     data.subject?.trim() ||
     data.text.trim().split("\n")[0] ||
-    transcriptions.find((t) => !t.startsWith("_(")) ||
+    loaded.transcriptions.find((t) => !t.startsWith("_(")) ||
     (channel === "WHATSAPP" ? "Mensaje de WhatsApp" : "Correo de soporte");
   const title = titleSource.slice(0, 200);
 
@@ -182,131 +436,71 @@ export async function createInboundDraftTicket(
   const description = buildDescription({
     channel,
     data,
-    transcriptions,
+    transcriptions: loaded.transcriptions,
     matched: Boolean(match.clientId),
   });
 
-  let ticket;
+  const storedRef = data.externalRef ? scopedExternalRef(channel, data.externalRef) : null;
+  // El cliente no revisa su propio ticket. Si no hubo coincidencia, el staff
+  // al que se atribuye queda como revisor, igual que en un ticket de la app.
+  const reviewerId = match.clientId ? null : createdById;
+
+  let created: { ticket: InboundTicketRow; created: boolean };
   try {
-    ticket = await prisma.$transaction(async (tx) => {
-      const last = await tx.ticket.findFirst({
-        where: { prefix },
-        orderBy: { number: "desc" },
-        select: { number: true },
-      });
-      return tx.ticket.create({
-        data: {
-          title,
-          description,
-          status: "POR_ASIGNAR",
-          priority: "MEDIA",
-          isDraft: true,
-          originChannel: channel,
-          createdById,
-          clientId: match.clientId,
-          planId: match.planId,
-          siteId: match.siteId,
-          prefix,
-          // El código viaja en la confirmación al cliente, así que se asigna ya.
-          number: (last?.number ?? 0) + 1,
-          inboundName: data.senderName,
-          inboundEmail: data.senderEmail,
-          inboundPhone: data.senderPhone,
-          externalRef: data.externalRef,
-          reviewers: { connect: [{ id: createdById }] },
-        },
-      });
+    created = await createTicketRow({
+      channel,
+      data,
+      title,
+      description,
+      createdById,
+      clientId: match.clientId,
+      planId: match.planId,
+      siteId: match.siteId,
+      prefix,
+      reviewerId,
+      externalRef: storedRef,
     });
   } catch (err) {
-    if (data.externalRef && typeof err === "object" && err && "code" in err && err.code === "P2002") {
-      const existing = await prisma.ticket.findUnique({
-        where: { externalRef: data.externalRef },
-        select: {
-          id: true,
-          prefix: true,
-          number: true,
-          originChannel: true,
-          inboundName: true,
-          clientId: true,
-          isDraft: true,
-          client: { select: { name: true } },
-        },
-      });
-      if (existing) return existingResponse(existing);
+    if (data.externalRef && isUniqueViolation(err)) {
+      const existing = await findByExternalRef(channel, data.externalRef);
+      if (existing) {
+        if (existing.inboundReadyAt) {
+          return resultFromTicket(existing, {
+            duplicate: true,
+            confirmationEmailSent: Boolean(existing.inboundConfirmationSentAt),
+          });
+        }
+        const finalized = await finalizeInboundTicket({
+          ticket: existing,
+          data,
+          ...loaded,
+          notifyTeam: false,
+        });
+        return resultFromTicket(existing, {
+          duplicate: true,
+          confirmationEmailSent: finalized.confirmationEmailSent,
+        });
+      }
     }
     throw err;
   }
 
-  const filesToStore = [...loadedFiles, ...loadedAudio];
-  if (filesToStore.length > 0) {
-    const uploaded = await addFileAttachments({
-      entityType: "TICKET",
-      entityId: ticket.id,
-      storageKey: ticket.id,
-      files: filesToStore,
-      uploadedById: createdById,
-    });
-    if (uploaded.errors.length > 0) loadErrors.push(...uploaded.errors);
-  }
-
-  if (loadErrors.length > 0) {
-    await prisma.ticket.update({
-      where: { id: ticket.id },
-      data: {
-        description: `${description}\n\n**Adjuntos no guardados**\n${loadErrors.map((e) => `- ${e}`).join("\n")}`,
-      },
+  if (!created.created && created.ticket.inboundReadyAt) {
+    return resultFromTicket(created.ticket, {
+      duplicate: true,
+      confirmationEmailSent: Boolean(created.ticket.inboundConfirmationSentAt),
     });
   }
 
-  const code = ticketCode(ticket.prefix, ticket.number);
-  const path = `/tickets/${ticket.id}`;
-  const url = `${APP_URL}${path}`;
-  const displayName = match.clientName ?? data.senderName ?? "ahí";
-  const message = confirmationMessage({ name: displayName, code, url, channel });
-
-  const confirmTo = normalizeEmail(match.clientEmail) ?? data.senderEmail;
-  let confirmationEmailSent = false;
-  if (confirmTo) {
-    try {
-      await sendInboundTicketConfirmationEmail(
-        { name: displayName, email: confirmTo },
-        { code, title, url, channelLabel: channelLabel(channel) },
-      );
-      confirmationEmailSent = true;
-    } catch (err) {
-      console.error("[integrations:inbound] confirmation email failed", err);
-    }
-  }
-
-  const admins = await prisma.user.findMany({
-    where: { role: "ADMINISTRADOR", isActive: true },
-    select: { id: true },
+  const finalized = await finalizeInboundTicket({
+    ticket: created.ticket,
+    data,
+    ...loaded,
+    notifyTeam: created.created,
   });
-  const fromLabel = data.senderName || data.senderEmail || data.senderPhone || "remitente desconocido";
-  await notifyMany(
-    admins.map((a) => a.id),
-    "ticket_new",
-    `Nuevo ticket por ${channelLabel(channel)}`,
-    `${fromLabel} escribió: ${code} «${title}» (borrador)`,
-    path,
-  );
-  await sendGChatNotification(
-    "ticket_new",
-    `Nuevo ticket por ${channelLabel(channel)}`,
-    `${fromLabel} · ${code} · "${title}" · borrador pendiente de publicar`,
-    path,
-  );
 
-  return {
-    ok: true,
-    duplicate: false,
-    ticketId: ticket.id,
-    code,
-    url,
-    channel,
-    confirmationMessage: message,
-    confirmationEmailSent,
-    matchedClientId: match.clientId,
-    isDraft: true,
-  };
+  return resultFromTicket(created.ticket, {
+    duplicate: !created.created,
+    confirmationEmailSent: finalized.confirmationEmailSent,
+  });
 }

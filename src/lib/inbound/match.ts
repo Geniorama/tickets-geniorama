@@ -5,8 +5,10 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { normalizePhone } from "@/lib/crm/phone";
 import { getClientActivePlans } from "@/lib/plans.server";
+import { normalizeEmail, normalizeInboundPhone } from "@/lib/inbound/normalize";
+
+export { normalizeEmail, normalizeInboundPhone };
 
 export type SenderMatch = {
   clientId: string | null;
@@ -40,29 +42,19 @@ function emptyMatch(): SenderMatch {
   };
 }
 
-export function normalizeEmail(raw: string | null | undefined): string | null {
-  const email = raw?.trim().toLowerCase() ?? "";
-  if (!email || !email.includes("@")) return null;
-  return email;
-}
-
-export function normalizeInboundPhone(raw: string | null | undefined): string | null {
-  if (!raw?.trim()) return null;
-  const digits = raw.replace(/[^\d+]/g, "");
-  if (!digits) return null;
-  // WhatsApp manda el indicativo sin «+» (`57300…`). Un número local de 10
-  // dígitos se interpreta con el indicativo por defecto de `normalizePhone`.
-  const candidate =
-    digits.startsWith("+") || digits.startsWith("00") || digits.replace(/^\+/, "").length >= 11
-      ? (digits.startsWith("+") ? digits : `+${digits.replace(/^00/, "")}`)
-      : digits;
-  const r = normalizePhone(candidate);
-  return r.ok ? r.e164 : null;
+/** Filtro de `User.email` alineado con el CRM: el correo no distingue mayúsculas. */
+export function clientEmailWhere(email: string) {
+  return { email: { equals: email, mode: "insensitive" as const } };
 }
 
 async function uniqueClient(where: { email?: string; whatsappPhone?: string }) {
   const found = await prisma.user.findMany({
-    where: { ...where, role: "CLIENTE", isActive: true },
+    where: {
+      role: "CLIENTE",
+      isActive: true,
+      ...(where.email ? clientEmailWhere(where.email) : {}),
+      ...(where.whatsappPhone ? { whatsappPhone: where.whatsappPhone } : {}),
+    },
     select: clientSelect,
     take: 2,
   });

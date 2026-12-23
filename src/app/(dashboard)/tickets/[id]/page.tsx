@@ -50,7 +50,7 @@ export default async function TicketPage({
   if (!ticket) notFound();
 
   // Borradores de la app: solo su creador. Los de correo/WhatsApp los ve el
-  // equipo (bandeja) y el cliente asociado, para que el enlace de confirmación abra.
+  // equipo (bandeja) y, si hay cliente, ese cliente y su empresa.
   if (!canViewTicketDraft(ticket, userId, staff)) notFound();
 
   // Para clientes: verificar acceso via empresa compartida

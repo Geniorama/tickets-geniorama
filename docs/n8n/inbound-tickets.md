@@ -28,7 +28,9 @@ Si `INTEGRATION_INBOUND_TOKEN` no está definido, responden `401` a todo.
 5. Sube adjuntos a Cloudflare R2. Las notas de voz se transcriben con OpenAI (`OPENAI_API_KEY`) y el audio original queda como adjunto.
 6. Asigna código de ticket, manda la confirmación por ZeptoMail si hay un correo, y responde el JSON para que n8n conteste por WhatsApp.
 
-`externalRef` (id de ejecución de n8n o id del mensaje) hace el POST idempotente: un reintento devuelve el ticket ya creado.
+`externalRef` (id de ejecución de n8n o id del mensaje) hace el POST idempotente: un reintento devuelve el ticket ya creado. La referencia se guarda por canal, así que el mismo id puede existir en correo y en WhatsApp. Si el primer intento creó el ticket y falló al guardar adjuntos, el reintento retoma esa parte.
+
+Los adjuntos por `url` solo se descargan por HTTPS y desde hosts públicos.
 
 Los tickets existentes y los creados en la app quedan con origen `APP`.
 
@@ -83,7 +85,7 @@ El teléfono puede ir sin `+`; se normaliza a E.164 (Colombia por defecto si lle
 
 También se reconoce:
 
-- **Evolution API**: `data.key.remoteJid`, `data.pushName`, `data.message.conversation` / `audioMessage` / `imageMessage`, y `base64` si n8n lo adjunta.
+- **Evolution API**: `data.key.remoteJid`, `data.pushName`, `data.message.conversation` / `audioMessage` / `imageMessage`, y `base64` si n8n lo adjunta. Los JID `@lid` y `@g.us` no se toman como teléfono; si viene `senderPn` o `remoteJidAlt`, se usa ese número.
 - **Meta Cloud API**: `entry[].changes[].value.messages[]` y `contacts[]`. El media de Meta llega como `id`, no como archivo: n8n debe descargarlo y mandarlo en `base64` o `url`.
 
 Las notas de voz (`audio`, `ptt`, `audio/ogg`) se transcriben y el texto entra en la descripción bajo «Transcripción de nota de voz».
@@ -109,7 +111,7 @@ Las notas de voz (`audio`, `ptt`, `audio/ogg`) se transcriben y el texto entra e
 
 En WhatsApp, n8n debe enviar `confirmationMessage` de vuelta al cliente. En correo, la plataforma ya manda el ZeptoMail si hay dirección.
 
-`matchedClientId` es `null` cuando no hubo coincidencia: el borrador igual existe y el admin lo vincula desde la ficha.
+`matchedClientId` es `null` cuando no hubo coincidencia: el borrador igual existe y el admin lo vincula desde la ficha. En ese caso `confirmationMessage` lleva el código y no el enlace al portal, porque quien escribió todavía no tiene un usuario que pueda abrir el borrador. Si hay cliente, el enlace lo pueden abrir esa persona y sus compañeros de empresa.
 
 ---
 
