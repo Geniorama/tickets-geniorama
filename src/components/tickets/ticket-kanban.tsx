@@ -24,6 +24,7 @@ import { updateTicketStatus, deleteTicket } from "@/actions/ticket.actions";
 import { runAction, callAction } from "@/lib/run-action";
 import { CardDeleteButton } from "@/components/ui/card-delete-button";
 import { ticketCode } from "@/lib/ticket-code";
+import { ticketOriginLabel } from "@/lib/ticket-origin";
 
 type TicketWithRelations = Ticket & {
   createdBy: { name: string; companies: { name: string }[] };
@@ -129,6 +130,9 @@ function TicketCard({
       </p>
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <PriorityBadge priority={ticket.priority as Priority} />
+        {ticket.originChannel !== "APP" && (
+          <span className="text-xs text-sky-700">{ticketOriginLabel(ticket.originChannel)}</span>
+        )}
         {ticket.category && (
           <span className="text-xs text-gray-400">{ticket.category}</span>
         )}

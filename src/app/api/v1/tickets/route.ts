@@ -51,6 +51,7 @@ export async function GET(req: Request) {
     cursor,
     status: url.searchParams.get("status") ?? undefined,
     assignedToId: url.searchParams.get("assignedToId") ?? undefined,
+    originChannel: url.searchParams.get("originChannel") ?? undefined,
   });
 
   return apiOk(result);

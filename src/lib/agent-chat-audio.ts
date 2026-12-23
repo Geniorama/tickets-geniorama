@@ -18,6 +18,7 @@ const TRANSCRIBE_MODEL = process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-tra
 const EXTENSIONS: Record<string, string> = {
   "audio/webm": "webm",
   "audio/ogg": "ogg",
+  "audio/opus": "ogg",
   "audio/mp4": "mp4",
   "audio/x-m4a": "m4a",
   "audio/m4a": "m4a",

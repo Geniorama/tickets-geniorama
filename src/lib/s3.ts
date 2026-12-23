@@ -71,6 +71,7 @@ const AUDIO_MIME_TYPES = [
   "audio/x-m4a",
   "audio/aac",
   "audio/ogg",
+  "audio/opus",
   "audio/mpeg",
   "audio/wav",
   "audio/x-wav",
@@ -108,9 +109,11 @@ function isArchive(file: File): boolean {
 export function validateFile(file: File): string | null {
   // El límite sale del mismo sitio que usan los formularios, para que el
   // servidor no rechace lo que el formulario dejó pasar.
-  const limit = VIDEO_MIME_TYPES.has(file.type) ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
+  // WhatsApp manda `audio/ogg; codecs=opus`: el tipo útil es la parte de antes del `;`.
+  const mime = file.type.split(";")[0].trim().toLowerCase();
+  const limit = VIDEO_MIME_TYPES.has(mime) ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
   if (file.size > limit) return `El archivo supera los ${formatFileSize(limit)}`;
-  if (!ALLOWED_MIME_TYPES.includes(file.type) && !AUDIO_MIME_TYPES.includes(file.type) && !isArchive(file)) {
+  if (!ALLOWED_MIME_TYPES.includes(mime) && !AUDIO_MIME_TYPES.includes(mime) && !isArchive(file)) {
     return "Tipo de archivo no permitido. Solo imágenes, audio, video, PDF, Word, Excel, PowerPoint y comprimidos (ZIP, RAR, 7Z)";
   }
   return null;

@@ -21,6 +21,7 @@ import { API_SCOPES } from "@/lib/api/scopes";
 const TICKET_STATUS = ["POR_ASIGNAR", "ABIERTO", "EN_PROGRESO", "EN_REVISION", "CERRADO", "ESPERA_CLIENTE", "ANULADO"];
 const TASK_STATUS = ["PENDIENTE", "EN_PROGRESO", "EN_REVISION", "COMPLETADO"];
 const PRIORITY = ["BAJA", "MEDIA", "ALTA", "CRITICA"];
+const TICKET_ORIGIN = ["APP", "EMAIL", "WHATSAPP"];
 
 // ─── Piezas reutilizadas ─────────────────────────────────────────────────────
 
@@ -45,6 +46,10 @@ const ticketSchema = {
     priority: { type: "string", enum: PRIORITY },
     category: { type: "string", nullable: true },
     isDraft: { type: "boolean" },
+    originChannel: { type: "string", enum: TICKET_ORIGIN, description: "Canal por el que entró el ticket: App, correo o WhatsApp." },
+    inboundName: { type: "string", nullable: true, description: "Nombre crudo del remitente cuando el ticket llegó por correo o WhatsApp." },
+    inboundEmail: { type: "string", nullable: true },
+    inboundPhone: { type: "string", nullable: true },
     dueDate: { type: "string", format: "date-time", nullable: true },
     createdAt: { type: "string", format: "date-time" },
     updatedAt: { type: "string", format: "date-time" },
@@ -732,6 +737,7 @@ export function buildOpenApiDocument(baseUrl: string) {
           parameters: [
             { name: "status", in: "query", schema: { type: "string", enum: TICKET_STATUS } },
             { name: "assignedToId", in: "query", schema: { type: "string" } },
+            { name: "originChannel", in: "query", schema: { type: "string", enum: TICKET_ORIGIN } },
             ...paginationParams,
           ],
           responses: {

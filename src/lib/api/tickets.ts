@@ -14,14 +14,14 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import type { Prisma, Priority, TicketStatus } from "@/generated/prisma";
+import type { Prisma, Priority, TicketOriginChannel, TicketStatus } from "@/generated/prisma";
 import { isStaff } from "@/lib/roles";
 import { isPlanExpired } from "@/lib/plans";
 import { getClientActivePlan } from "@/lib/plans.server";
 import { getPlanUsedHours } from "@/lib/time-entries";
 import { TICKET_FALLBACK_PREFIX, ticketCode, ticketPrefix } from "@/lib/ticket-code";
 import { notify, notifyMany } from "@/lib/notify";
-import { canAccessTicket } from "@/lib/ticket-access";
+import { canAccessTicket, ticketDraftVisibilityWhere } from "@/lib/ticket-access";
 import { canOpenModule } from "@/lib/access/can";
 import { emitTicketHook } from "@/lib/hooks/dispatch";
 import { afterTicketStatusChange } from "@/lib/status-change";
@@ -49,7 +49,7 @@ export async function ticketScopeWhere(user: ApiUser): Promise<Prisma.TicketWher
   if (isStaff(user.role)) {
     // Sin el módulo no hay nada que listar: un `in: []` no devuelve filas.
     if (!(await canOpenModule(user, "TICKETS"))) return { id: { in: [] } };
-    return { OR: [{ isDraft: false }, { createdById: user.id }] };
+    return ticketDraftVisibilityWhere(user.id, true);
   }
 
   const withCompanies = await prisma.user.findUnique({
@@ -67,8 +67,10 @@ export async function ticketScopeWhere(user: ApiUser): Promise<Prisma.TicketWher
   const clientIds = companyClientIds.length > 0 ? companyClientIds : [user.id];
 
   return {
-    isDraft: false,
-    OR: [{ createdById: user.id }, { clientId: { in: clientIds } }],
+    AND: [
+      ticketDraftVisibilityWhere(user.id, false),
+      { OR: [{ createdById: user.id }, { clientId: { in: clientIds } }] },
+    ],
   };
 }
 
@@ -76,7 +78,7 @@ export async function ticketScopeWhere(user: ApiUser): Promise<Prisma.TicketWher
 
 export async function listTickets(
   user: ApiUser,
-  opts: { limit: number; cursor: string | null; status?: string; assignedToId?: string },
+  opts: { limit: number; cursor: string | null; status?: string; assignedToId?: string; originChannel?: string },
 ) {
   const scope = await ticketScopeWhere(user);
 
@@ -85,6 +87,9 @@ export async function listTickets(
       scope,
       ...(opts.status ? [{ status: opts.status as TicketStatus }] : []),
       ...(opts.assignedToId ? [{ assignedToId: opts.assignedToId }] : []),
+      ...(opts.originChannel === "APP" || opts.originChannel === "EMAIL" || opts.originChannel === "WHATSAPP"
+        ? [{ originChannel: opts.originChannel as TicketOriginChannel }]
+        : []),
     ],
   };
 

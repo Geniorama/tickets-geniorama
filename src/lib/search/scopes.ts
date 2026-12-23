@@ -159,7 +159,13 @@ export async function visibleTicketWhere(viewer: Viewer): Promise<Prisma.TicketW
   // Un borrador es de quien lo escribe, sea del equipo o cliente. La condición
   // es la misma para todos los roles, así que va fuera del reparto.
   const noBorradoresAjenos: Prisma.TicketWhereInput = {
-    OR: [{ isDraft: false }, { createdById: viewer.id }],
+    OR: [
+      { isDraft: false },
+      { createdById: viewer.id },
+      ...(isStaff(viewer.role)
+        ? [{ isDraft: true, originChannel: { in: ["EMAIL" as const, "WHATSAPP" as const] } }]
+        : [{ isDraft: true, originChannel: { in: ["EMAIL" as const, "WHATSAPP" as const] }, clientId: viewer.id }]),
+    ],
   };
 
   if (isStaff(viewer.role)) return noBorradoresAjenos;
