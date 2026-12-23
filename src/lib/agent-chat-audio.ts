@@ -19,13 +19,42 @@ const EXTENSIONS: Record<string, string> = {
   "audio/webm": "webm",
   "audio/ogg": "ogg",
   "audio/opus": "ogg",
-  "audio/mp4": "mp4",
+  "audio/mp4": "m4a",
   "audio/x-m4a": "m4a",
   "audio/m4a": "m4a",
   "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
   "audio/wav": "wav",
   "audio/x-wav": "wav",
+  "audio/aac": "aac",
+  "audio/x-aac": "aac",
+  "audio/flac": "flac",
+  "audio/x-flac": "flac",
 };
+
+const EXT_FROM_FILENAME: Record<string, string> = {
+  webm: "webm",
+  ogg: "ogg",
+  oga: "ogg",
+  opus: "ogg",
+  mp4: "m4a",
+  m4a: "m4a",
+  mp3: "mp3",
+  wav: "wav",
+  aac: "aac",
+  flac: "flac",
+};
+
+export function transcriptionExtension(mime: string, filename?: string | null): string | null {
+  const type = mime.split(";")[0].trim().toLowerCase();
+  if (type.startsWith("video/")) return null;
+  if (EXTENSIONS[type]) return EXTENSIONS[type];
+  const name = (filename ?? "").toLowerCase();
+  const dot = name.lastIndexOf(".");
+  const ext = dot === -1 ? "" : name.slice(dot + 1);
+  if (ext === "webm" && type && type !== "application/octet-stream") return null;
+  return EXT_FROM_FILENAME[ext] ?? null;
+}
 
 export function audioTranscriptionAvailable(): boolean {
   return Boolean(process.env.OPENAI_API_KEY?.trim());
@@ -42,7 +71,7 @@ export async function transcribeAudio(file: File): Promise<TranscribeResult> {
 
   // `audio/webm;codecs=opus` → `audio/webm`
   const mime = file.type.split(";")[0].trim().toLowerCase();
-  const ext = EXTENSIONS[mime];
+  const ext = transcriptionExtension(mime, file.name);
   if (!ext) return { ok: false, error: "Ese formato de audio no se puede leer. Inténtalo desde otro navegador." };
 
   client ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });

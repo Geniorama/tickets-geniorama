@@ -540,9 +540,14 @@ model Ticket {
   inboundName  String? @map("inbound_name")
   inboundEmail String? @map("inbound_email")
   inboundPhone String? @map("inbound_phone")
-  /// Id de la ejecución o del mensaje en n8n. Si viene, el webhook es
-  /// idempotente: un reintento devuelve el ticket ya creado.
+  /// Id de la ejecución o del mensaje en n8n, con prefijo de canal
+  /// (`EMAIL:…` / `WHATSAPP:…`). Si viene, el webhook es idempotente: un
+  /// reintento devuelve el ticket ya creado o retoma un alta a medias.
   externalRef  String? @unique @map("external_ref")
+  /// Cuando el alta inbound terminó (adjuntos y avisos). Nulo = se puede retomar.
+  inboundReadyAt DateTime? @map("inbound_ready_at")
+  /// Cuándo salió el correo de confirmación. Evita reenviarlo en un reintento.
+  inboundConfirmationSentAt DateTime? @map("inbound_confirmation_sent_at")
 
   /// De qué recurrencia salió, si no lo abrió una persona.
   ///

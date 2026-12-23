@@ -6,7 +6,7 @@
 import { z } from "zod";
 import type { InboundFileInput } from "@/lib/inbound/files";
 import { isAudioMime, normalizeMime } from "@/lib/inbound/files";
-import { normalizeEmail, normalizeInboundPhone } from "@/lib/inbound/match";
+import { normalizeEmail, normalizeInboundPhone, phoneFromWhatsAppField, phoneFromWhatsAppJids } from "@/lib/inbound/normalize";
 
 export type NormalizedInbound = {
   externalRef: string | null;
@@ -216,8 +216,19 @@ function parseEvolution(rec: Record<string, unknown>): NormalizedInbound | null 
   const message = asRecord(data.message);
   if (!message && !asString(data.conversation)) return null;
 
-  const jid = asString(key?.remoteJid) ?? asString(data.remoteJid) ?? asString(rec.from) ?? "";
-  const phone = normalizeInboundPhone(jid.split("@")[0] ?? "");
+  const phone = phoneFromWhatsAppJids([
+    asString(key?.remoteJidAlt),
+    asString(data.remoteJidAlt),
+    asString(key?.senderPn),
+    asString(data.senderPn),
+    asString(key?.participantAlt),
+    asString(data.participantAlt),
+    asString(key?.participant),
+    asString(data.participant),
+    asString(key?.remoteJid),
+    asString(data.remoteJid),
+    asString(rec.from),
+  ]);
   const msg = message ?? data;
   const text = evolutionText(msg) || asString(data.body) || asString(rec.text) || "";
   const attachments = evolutionMedia(msg, asString(data.base64) ?? asString(rec.base64));
@@ -272,7 +283,9 @@ function parseMeta(rec: Record<string, unknown>): NormalizedInbound | null {
     externalRef: asString(message.id) ?? asString(rec.externalRef),
     senderName: asString(profile?.name) ?? asString(rec.name),
     senderEmail: normalizeEmail(asString(rec.email)),
-    senderPhone: normalizeInboundPhone(asString(message.from) ?? asString(contacts?.wa_id)),
+    senderPhone:
+      phoneFromWhatsAppField(asString(message.from)) ??
+      phoneFromWhatsAppField(asString(contacts?.wa_id)),
     subject: null,
     text,
     attachments: attachments.filter((f) => f.base64 || f.url),
@@ -281,13 +294,12 @@ function parseMeta(rec: Record<string, unknown>): NormalizedInbound | null {
 
 function parseCanonicalWhatsApp(rec: Record<string, unknown>): NormalizedInbound | null {
   const fromRec = asRecord(rec.from) ?? asRecord(rec.sender) ?? asRecord(rec.client);
-  const phone =
-    normalizeInboundPhone(
-      asString(rec.phone) ??
-        asString(rec.fromPhone) ??
-        asString(fromRec?.phone) ??
-        (typeof rec.from === "string" ? rec.from : null),
-    );
+  const phone = phoneFromWhatsAppField(
+    asString(rec.phone) ??
+      asString(rec.fromPhone) ??
+      asString(fromRec?.phone) ??
+      (typeof rec.from === "string" ? rec.from : null),
+  );
   const text =
     asString(rec.text) ??
     asString(rec.body) ??
