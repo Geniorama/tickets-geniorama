@@ -9,6 +9,7 @@ import { isOverdue } from "@/lib/overdue";
 import { StatusBadge, PriorityBadge } from "./ticket-status-badge";
 import { isStaff } from "@/lib/roles";
 import { ticketCode } from "@/lib/ticket-code";
+import { ticketOriginLabel } from "@/lib/ticket-origin";
 
 type TicketWithRelations = Ticket & {
   createdBy: { name: string; companies: { name: string }[] };
@@ -97,6 +98,11 @@ export function TicketList({
                       Borrador
                     </span>
                   )}
+                  {ticket.originChannel !== "APP" && (
+                    <span className="inline-block align-middle mr-1.5 px-1.5 py-0.5 rounded text-[0.6875rem] font-semibold text-sky-700 bg-sky-50 border border-sky-200">
+                      {ticketOriginLabel(ticket.originChannel)}
+                    </span>
+                  )}
                   {ticket.title}
                 </span>
                 <PriorityBadge priority={ticket.priority as Priority} />
@@ -137,6 +143,7 @@ export function TicketList({
               <SortableHeader label="Título"      column="title"      sortBy={sortBy} sortDir={sortDir} />
               <SortableHeader label="Estado"      column="status"     sortBy={sortBy} sortDir={sortDir} />
               <SortableHeader label="Prioridad"   column="priority"   sortBy={sortBy} sortDir={sortDir} />
+              <th className="text-left px-4 py-3 text-gray-600 font-medium">Origen</th>
               <SortableHeader label="Creado por"  column="createdBy"  sortBy={sortBy} sortDir={sortDir} />
               {staff && (
                 <th className="text-left px-4 py-3 text-gray-600 font-medium">Empresa</th>
@@ -176,6 +183,9 @@ export function TicketList({
                 </td>
                 <td className="px-4 py-3">
                   <PriorityBadge priority={ticket.priority as Priority} />
+                </td>
+                <td className="px-4 py-3 text-gray-500 text-xs">
+                  {ticketOriginLabel(ticket.originChannel)}
                 </td>
                 <td className="px-4 py-3 text-gray-600">{ticket.createdBy.name}</td>
                 {staff && (

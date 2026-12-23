@@ -14,6 +14,7 @@ import { listComments } from "@/lib/comments";
 import { listAttachments } from "@/lib/attachments";
 import { listChecklists } from "@/lib/checklists";
 import { listTimeEntries } from "@/lib/time-entries";
+import { canViewTicketDraft } from "@/lib/ticket-access";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -48,8 +49,9 @@ export default async function TicketPage({
 
   if (!ticket) notFound();
 
-  // Los borradores son privados: solo su creador puede verlos
-  if (ticket.isDraft && ticket.createdById !== userId) notFound();
+  // Borradores de la app: solo su creador. Los de correo/WhatsApp los ve el
+  // equipo (bandeja) y el cliente asociado, para que el enlace de confirmación abra.
+  if (!canViewTicketDraft(ticket, userId, staff)) notFound();
 
   // Para clientes: verificar acceso via empresa compartida
   if (!staff) {

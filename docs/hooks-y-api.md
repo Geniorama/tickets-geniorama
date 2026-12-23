@@ -1,5 +1,8 @@
 # Hooks y API — integrar Geniorama desde fuera
 
+Los correos y WhatsApp que n8n reenvía para abrir tickets se documentan en
+[`docs/n8n/inbound-tickets.md`](./n8n/inbound-tickets.md).
+
 Guía operativa de las dos piezas que sustituyen al agente de WhatsApp
 (disponibles desde la v1.66.0).
 

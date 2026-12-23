@@ -222,16 +222,18 @@ export async function buildMcpServer(actor: OAuthActor): Promise<McpServer> {
       inputSchema: {
         status: TICKET_STATUS.optional(),
         assignedToId: z.string().optional().describe('Id de usuario, o "me"'),
+        originChannel: z.enum(["APP", "EMAIL", "WHATSAPP"]).optional().describe("Canal de origen del ticket"),
         ...page,
       },
       annotations: readOnly,
     },
-    async ({ status, assignedToId, limit, cursor }) => {
+    async ({ status, assignedToId, originChannel, limit, cursor }) => {
       const { tickets, nextCursor } = await listTickets(user, {
         limit: limit ?? 25,
         cursor: cursor ?? null,
         status,
         assignedToId: resolveMe(user, assignedToId),
+        originChannel,
       });
       return ok({ tickets: tickets.map(summarizeTicket), nextCursor });
     },

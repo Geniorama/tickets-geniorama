@@ -18,6 +18,12 @@ const STATUS_OPTIONS = [
   { value: "ANULADO",     label: "Anulado" },
 ];
 
+const ORIGIN_OPTIONS = [
+  { value: "APP",      label: "App" },
+  { value: "EMAIL",    label: "Correo" },
+  { value: "WHATSAPP", label: "WhatsApp" },
+];
+
 const SORT_OPTIONS = [
   { value: "dueDate",    label: "Fecha límite" },
   { value: "priority",   label: "Prioridad" },
@@ -63,6 +69,9 @@ export function TicketFilters({
           </FilterField>
           <FilterField label="Empresa">
             <FilterMulti filters={filters} param="companyId" options={toOptions(companies)} placeholder="Todas" />
+          </FilterField>
+          <FilterField label="Origen">
+            <FilterMulti filters={filters} param="originChannel" options={ORIGIN_OPTIONS} placeholder="Todos" />
           </FilterField>
           <FilterField label="Creado desde"><FilterDate filters={filters} param="createdFrom" /></FilterField>
           <FilterField label="Creado hasta"><FilterDate filters={filters} param="createdTo" /></FilterField>

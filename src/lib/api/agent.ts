@@ -231,6 +231,7 @@ function ticketLine(t: ReturnType<typeof serializeTicket>) {
     status: t.status,
     statusLabel: STATUS_LABELS[t.status] ?? t.status,
     priority: t.priority,
+    originChannel: t.originChannel,
     assignedTo: t.assignedTo?.name ?? null,
     dueDate: t.dueDate,
     updatedAt: t.updatedAt,

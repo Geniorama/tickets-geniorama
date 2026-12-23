@@ -43,6 +43,7 @@ export function summarizeTicket(t: ReturnType<typeof serializeTicket>) {
     priority: t.priority,
     category: t.category,
     isDraft: t.isDraft,
+    originChannel: t.originChannel,
     dueDate: t.dueDate,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,

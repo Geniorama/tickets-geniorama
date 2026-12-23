@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.176.0] — 2026-12-23
+
+### Añadido
+- Los correos y WhatsApp que n8n reenvía a `/api/integrations/inbound-email` y `/api/integrations/inbound-whatsapp` abren un ticket en borrador, con adjuntos en R2 y transcripción de notas de voz. El remitente se asocia a un cliente cuando hay coincidencia; si no, quedan sus datos crudos para vincularlo después.
+- Cada ticket guarda su canal de origen (App, Correo, WhatsApp). Se ve en el listado, la ficha, los filtros, la API v1 y el MCP.
+
 ## [1.175.1] — 2026-12-22
 
 ### Corregido

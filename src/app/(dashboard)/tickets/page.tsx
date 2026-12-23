@@ -16,6 +16,8 @@ import { getPageSize } from "@/lib/pagination";
 import { findStaleTickets } from "@/lib/stale-tickets";
 import { redirect } from "next/navigation";
 import { FilterTags, type FilterTag } from "@/components/ui/filter-tags";
+import { ticketDraftVisibilityWhere } from "@/lib/ticket-access";
+import { TICKET_ORIGIN_LABELS } from "@/lib/ticket-origin";
 
 const TZ = "America/Bogota";
 
@@ -105,6 +107,7 @@ export default async function TicketsPage({
   const assignedToValues  = params.assignedToId?.split(",").filter(Boolean) ?? [];
   const createdByValues   = params.createdById?.split(",").filter(Boolean) ?? [];
   const companyValues     = params.companyId?.split(",").filter(Boolean) ?? [];
+  const originValues      = params.originChannel?.split(",").filter(Boolean) ?? [];
 
   // «Sin movimiento»: solo el equipo; lo calcula lib/stale-tickets (comentarios,
   // historial y tiempo cuentan como movimiento, no solo editar el ticket).
@@ -120,9 +123,9 @@ export default async function TicketsPage({
     ...(createdByValues.length   ? { createdById:  { in: createdByValues } }                                      : {}),
     ...(companyValues.length     ? { createdBy: { companies: { some: { id: { in: companyValues } } } } }          : {}),
     ...(statusValues.length      ? { status: { in: statusValues as never[] } }                                    : {}),
+    ...(originValues.length      ? { originChannel: { in: originValues as never[] } }                             : {}),
     ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" as const } }, { description: { contains: q, mode: "insensitive" as const } }] } : {}),
-    // Los borradores son privados: cada quien solo ve los suyos
-    AND: [{ OR: [{ isDraft: false }, { createdById: id }] }],
+    AND: [ticketDraftVisibilityWhere(id, staff)],
   };
 
   const sortBy = params.sortBy ?? "dueDate";
@@ -197,6 +200,13 @@ export default async function TicketsPage({
   if (params.updatedFrom) filterTags.push({ key: "updatedFrom", value: params.updatedFrom, label: `Actualizado desde: ${params.updatedFrom}` });
   if (params.updatedTo) filterTags.push({ key: "updatedTo", value: params.updatedTo, label: `Actualizado hasta: ${params.updatedTo}` });
   if (staleIds) filterTags.push({ key: "stale", value: "1", label: "Sin movimiento (5+ días)" });
+  originValues.forEach((v) =>
+    filterTags.push({
+      key: "originChannel",
+      value: v,
+      label: `Origen: ${TICKET_ORIGIN_LABELS[v as keyof typeof TICKET_ORIGIN_LABELS] ?? v}`,
+    })
+  );
   if (q) filterTags.push({ key: "q", value: q, label: `Búsqueda: ${q}` });
 
   return (

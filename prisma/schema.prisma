@@ -98,6 +98,13 @@ enum TicketStatus {
   ANULADO
 }
 
+/// Por dónde entró el ticket. Los de la plataforma (y los ya existentes) son APP.
+enum TicketOriginChannel {
+  APP
+  EMAIL
+  WHATSAPP
+}
+
 enum Priority {
   BAJA
   MEDIA
@@ -515,6 +522,8 @@ model Ticket {
   priority    Priority     @default(MEDIA)
   category    String?
   isDraft     Boolean      @default(false) @map("is_draft")
+  /// Canal de origen. APP es el valor por defecto de lo creado en la plataforma.
+  originChannel TicketOriginChannel @default(APP) @map("origin_channel")
 
   createdById  String  @map("created_by_id")
   assignedToId String? @map("assigned_to_id")
@@ -524,6 +533,16 @@ model Ticket {
 
   prefix String?
   number Int     @default(0)
+
+  /// Remitente crudo cuando el ticket llegó por correo o WhatsApp y aún no
+  /// hay (o no había) un cliente al que asociarlo. El admin lo usa para
+  /// vincularlo después desde Editar.
+  inboundName  String? @map("inbound_name")
+  inboundEmail String? @map("inbound_email")
+  inboundPhone String? @map("inbound_phone")
+  /// Id de la ejecución o del mensaje en n8n. Si viene, el webhook es
+  /// idempotente: un reintento devuelve el ticket ya creado.
+  externalRef  String? @unique @map("external_ref")
 
   /// De qué recurrencia salió, si no lo abrió una persona.
   ///
@@ -545,6 +564,7 @@ model Ticket {
   recurringTemplate RecurringTicketTemplate? @relation("RecurringTicketGenerated", fields: [recurringTemplateId], references: [id], onDelete: SetNull)
 
   @@index([recurringTemplateId])
+  @@index([originChannel])
   @@map("tickets")
 }
 

@@ -22,6 +22,7 @@ import { isStaff, isAdmin } from "@/lib/roles";
 import { AttachmentList } from "./attachment-list";
 import { AttachmentUploader } from "./attachment-uploader";
 import { ticketCode } from "@/lib/ticket-code";
+import { isInboundOrigin, ticketOriginLabel } from "@/lib/ticket-origin";
 import { TicketVaultPanel } from "@/components/vault/ticket-vault-panel";
 import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { MentionTextarea } from "@/components/ui/mention-textarea";
@@ -174,7 +175,8 @@ export function TicketDetail({
     startTransition(() => { void publishTicket(ticket.id); });
   }
 
-  const canPublish = ticket.isDraft && session.user.id === ticket.createdBy.id;
+  const inboundDraft = ticket.isDraft && isInboundOrigin(ticket.originChannel);
+  const canPublish = ticket.isDraft && (session.user.id === ticket.createdBy.id || (staff && inboundDraft));
 
   // Información adjunta del ticket, en pestañas que dicen qué está diligenciado
   const siteHasDocs = !!(ticket.site?.documentation || ticket.site?.architecture);
@@ -262,7 +264,10 @@ export function TicketDetail({
       {ticket.isDraft && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
           <p className="text-sm text-amber-800">
-            <strong>Borrador.</strong> Este ticket es privado y no notifica a nadie hasta que lo publiques.
+            <strong>Borrador.</strong>{" "}
+            {inboundDraft
+              ? `Llegó por ${ticketOriginLabel(ticket.originChannel)}. Revísalo y publícalo para que el equipo lo atienda.`
+              : "Este ticket es privado y no notifica a nadie hasta que lo publiques."}
           </p>
           {canPublish && (
             <button
@@ -338,6 +343,9 @@ export function TicketDetail({
                     {ticketCode(ticket.prefix, ticket.number)}
                   </span>
                 )}
+                <span className="inline-block mb-2 ml-1.5 px-2 py-0.5 rounded text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200">
+                  {ticketOriginLabel(ticket.originChannel)}
+                </span>
                 <h1 className="text-xl font-bold text-gray-900">{ticket.title}</h1>
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
@@ -441,6 +449,14 @@ export function TicketDetail({
                 <UserIcon className="w-3.5 h-3.5" />
                 Creado por: <strong className="text-gray-600">{ticket.createdBy.name}</strong>
               </span>
+              {(ticket.inboundName || ticket.inboundEmail || ticket.inboundPhone) && (
+                <span className="flex items-center gap-1">
+                  Remitente:{" "}
+                  <strong className="text-gray-600">
+                    {[ticket.inboundName, ticket.inboundEmail, ticket.inboundPhone].filter(Boolean).join(" · ")}
+                  </strong>
+                </span>
+              )}
               <span className="flex items-center gap-1">
                 <Building2 className="w-3.5 h-3.5" />
                 Cliente:{" "}

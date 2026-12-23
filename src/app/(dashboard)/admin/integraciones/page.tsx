@@ -18,7 +18,7 @@ import { WhatsAppIntegration } from "@/components/admin/whatsapp-integration";
 import { WhatsAppIcon, WHATSAPP_GREEN } from "@/components/ui/whatsapp-icon";
 import { WHATSAPP_EVENTS, WHATSAPP_FROM_KEY, WHATSAPP_SETTING_KEYS } from "@/lib/whatsapp/config";
 import { whatsappTokenConfigured } from "@/lib/whatsapp/send";
-import { Plug, Webhook, KeyRound, BookOpen, Code2, Bot, FileInput, MessageSquare } from "lucide-react";
+import { Plug, Webhook, KeyRound, BookOpen, Code2, Bot, FileInput, MessageSquare, Mail } from "lucide-react";
 
 export const metadata = { title: "Integraciones del equipo" };
 
@@ -60,6 +60,7 @@ export default async function IntegracionesPage() {
 
   const baseUrl = process.env.AUTH_URL ?? "http://localhost:3000";
   const briefTokenConfigured = Boolean(process.env.INTEGRATION_BRIEF_TOKEN?.trim());
+  const inboundTokenConfigured = Boolean(process.env.INTEGRATION_INBOUND_TOKEN?.trim());
   const waTokenConfigured = whatsappTokenConfigured();
 
   // ── El estado de cada tarjeta ──
@@ -115,6 +116,15 @@ export default async function IntegracionesPage() {
       status: activeRoutings > 0
         ? briefTokenConfigured ? { tone: "ok", text: `${activeRoutings} tipo(s)` } : { tone: "warn", text: "Falta el token" }
         : { tone: "off", text: "Ninguno" },
+    },
+    {
+      id: "inbound",
+      icon: <Mail style={icon("#0ea5e9")} />,
+      title: "Correo y WhatsApp a tickets",
+      purpose: "Convierte un correo o un WhatsApp reenviado por n8n en un ticket borrador.",
+      example: "«El sitio no carga» por WhatsApp → borrador ACM-42.",
+      direction: "entra",
+      status: inboundTokenConfigured ? { tone: "ok", text: "Token listo" } : { tone: "off", text: "Falta el token" },
     },
     {
       id: "whatsapp",
@@ -253,6 +263,31 @@ export default async function IntegracionesPage() {
             webhookUrl={`${baseUrl}/api/integrations/brief`}
             tokenConfigured={briefTokenConfigured}
           />
+        </IntegrationSection>
+
+        <IntegrationSection
+          id="inbound"
+          icon={<Mail style={icon("#0ea5e9")} />}
+          title="Correo y WhatsApp a tickets"
+          intro={
+            <>
+              n8n recibe el correo de soporte o el WhatsApp (Evolution API / Meta Cloud API) y lo manda a{" "}
+              <code>{baseUrl}/api/integrations/inbound-email</code> o{" "}
+              <code>{baseUrl}/api/integrations/inbound-whatsapp</code> con{" "}
+              <code>Authorization: Bearer &lt;INTEGRATION_INBOUND_TOKEN&gt;</code>. Nace un ticket en borrador;
+              el equipo lo revisa y lo publica. El detalle de payloads está en{" "}
+              <code>docs/n8n/inbound-tickets.md</code>.
+              {!inboundTokenConfigured && (
+                <> Falta definir <code>INTEGRATION_INBOUND_TOKEN</code> en el servidor: mientras no exista, esos endpoints responden 401.</>
+              )}
+            </>
+          }
+        >
+          <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--app-text-muted)", lineHeight: 1.55 }}>
+            La respuesta incluye <code>code</code>, <code>url</code> y <code>confirmationMessage</code> para
+            que n8n se lo reenvíe al cliente por WhatsApp. Si el remitente tiene correo, la plataforma
+            también manda la confirmación por ZeptoMail.
+          </p>
         </IntegrationSection>
 
         <IntegrationSection

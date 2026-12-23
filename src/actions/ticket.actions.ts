@@ -422,16 +422,28 @@ export async function publishTicket(ticketId: string) {
       assignedToId: true,
       dueDate: true,
       prefix: true,
+      number: true,
+      originChannel: true,
       assignedTo: { select: { name: true } },
     },
   });
   if (!ticket) return { error: "Ticket no encontrado" };
-  // Solo el creador del borrador puede publicarlo (los borradores son privados)
-  if (ticket.createdById !== session.user.id) return { error: "Sin permisos" };
+  // Borrador de la app: solo su creador. Los de correo/WhatsApp los publica
+  // cualquier miembro del equipo, porque nacen en la bandeja de entrada.
+  const inbound = ticket.originChannel === "EMAIL" || ticket.originChannel === "WHATSAPP";
+  if (!inbound && ticket.createdById !== session.user.id) return { error: "Sin permisos" };
   if (!ticket.isDraft) return { error: "El ticket ya está publicado" };
 
-  // Asignar el número/código consecutivo recién al publicar
+  // Asignar el número/código consecutivo recién al publicar. Los de correo y
+  // WhatsApp ya lo tienen: viajó en la confirmación al cliente.
   await prisma.$transaction(async (tx) => {
+    if (ticket.number > 0) {
+      await tx.ticket.update({
+        where: { id: ticketId },
+        data: { isDraft: false },
+      });
+      return;
+    }
     const last = await tx.ticket.findFirst({
       where: { prefix: ticket.prefix },
       orderBy: { number: "desc" },
