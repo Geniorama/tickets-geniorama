@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+### Corregido
+- Un reintento de n8n sobre un ticket inbound a medias sube solo los adjuntos que faltan y vuelve a intentar el correo de confirmación si había fallado, sin repetir lo que ya salió.
+- Dos webhooks simultáneos con el mismo `externalRef` ya no duplican adjuntos, correo ni aviso al equipo.
+- El equipo recibe el aviso de un ticket inbound aunque el primer intento se cortara antes de enviarlo, y a Google Chat llega una sola vez.
+- Los choques de `(prefijo, número)` y de `externalRef` se distinguen con Prisma 7, que ya no informa la restricción en `meta.target`.
+
 ## [1.176.1] — 2026-12-23
 
 ### Corregido

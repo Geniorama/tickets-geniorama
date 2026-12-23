@@ -91,15 +91,16 @@ jobs:
           #   NULL`, porque los nulos son la norma). Desde la v1.88.0.
           # - `tickets (prefix, number)`: el código no se repite entre tickets
           #   ya numerados (`WHERE number <> 0`). Los borradores de la app
-          #   siguen en 0 hasta publicarse.
+          #   siguen en 0 hasta publicarse. Prisma nombra las columnas y no el
+          #   índice, así que se excluye la línea exacta: que falte otro índice
+          #   sobre esas columnas, o que sobre este, sigue siendo deriva.
           #
           # Una excepción nueva va aquí solo si es un índice parcial escrito a
           # propósito en una migración; cualquier otra diferencia es deriva.
           deriva=$(grep -E '^[[:space:]]*\[[+-]\]' diferencias.txt \
                    | grep -v -e 'rule_id, billing_item_id, channel' \
                              -e 'columns (xubio_client_id)' \
-                             -e 'tickets_prefix_number_nonzero_key' \
-                             -e 'prefix, number' || true)
+                             -e '\[-\] Removed unique index on columns (prefix, number)$' || true)
 
           if [ -n "$deriva" ]; then
             echo "::error::El historial ya no reproduce schema.prisma. Casi siempre es un cambio empujado con 'prisma db push' sin escribir su migración."

@@ -5,10 +5,18 @@
  * plan antes de publicarlo. Aun así recibe código: el cliente lo necesita en
  * la confirmación. Los borradores personales de la app siguen sin número
  * hasta publicarse.
+ *
+ * El alta tiene dos partes: crear la fila y terminarla (adjuntos, correo al
+ * cliente, aviso al equipo). La segunda se puede retomar: un reintento con el
+ * mismo `externalRef` hace solo lo que falte, y `inboundReadyAt` la da por
+ * cerrada.
  */
 
 import { prisma } from "@/lib/prisma";
+import { withAdvisoryLock, type AssertLockHeld } from "@/lib/advisory-lock";
 import { addFileAttachments } from "@/lib/attachments";
+import { isUniqueViolation, ticketUniqueClash } from "@/lib/prisma-errors";
+import { validateFile } from "@/lib/s3";
 import { ticketCode, ticketPrefix } from "@/lib/ticket-code";
 import { transcribeAudio } from "@/lib/agent-chat-audio";
 import { sendInboundTicketConfirmationEmail } from "@/lib/email";
@@ -19,6 +27,7 @@ import type { TicketOriginChannel } from "@/generated/prisma";
 import { inboundFileFromInput, isAudioMime } from "@/lib/inbound/files";
 import { inboundFallbackAuthor, matchInboundSender, normalizeEmail } from "@/lib/inbound/match";
 import type { NormalizedInbound } from "@/lib/inbound/payload";
+import { fingerprintFile, pendingAttachments } from "@/lib/inbound/pending-attachments";
 import { splitAudioAttachments } from "@/lib/inbound/payload";
 import {
   inboundChannelLabel,
@@ -80,18 +89,6 @@ function channelLabel(channel: TicketOriginChannel): string {
 function scopedExternalRef(channel: "EMAIL" | "WHATSAPP", ref: string): string {
   if (ref.startsWith("EMAIL:") || ref.startsWith("WHATSAPP:")) return ref;
   return `${channel}:${ref}`;
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
-}
-
-function uniqueTargets(err: unknown): string[] {
-  if (typeof err !== "object" || err === null || !("meta" in err)) return [];
-  const target = (err as { meta?: { target?: unknown } }).meta?.target;
-  if (Array.isArray(target)) return target.map(String);
-  if (typeof target === "string") return [target];
-  return [];
 }
 
 function buildDescription(opts: {
@@ -165,7 +162,10 @@ async function findByExternalRef(channel: "EMAIL" | "WHATSAPP", ref: string): Pr
   });
 }
 
-async function loadInboundFiles(data: NormalizedInbound): Promise<{
+async function loadInboundFiles(
+  data: NormalizedInbound,
+  opts: { transcribe: boolean },
+): Promise<{
   loadedAudio: File[];
   loadedFiles: File[];
   loadErrors: string[];
@@ -189,7 +189,7 @@ async function loadInboundFiles(data: NormalizedInbound): Promise<{
   }
 
   const transcriptions: string[] = [];
-  for (const file of loadedAudio) {
+  for (const file of opts.transcribe ? loadedAudio : []) {
     const result = await transcribeAudio(file);
     if (result.ok) transcriptions.push(result.text);
     else transcriptions.push(`_(No se pudo transcribir «${file.name}»: ${result.error})_`);
@@ -198,131 +198,244 @@ async function loadInboundFiles(data: NormalizedInbound): Promise<{
   return { loadedAudio, loadedFiles, loadErrors, transcriptions };
 }
 
-async function storeAttachments(opts: {
+/**
+ * Sube los adjuntos que falten y separa los dos tipos de fallo:
+ *
+ * - `failed`: la subida o el registro no funcionó. Otro intento puede salir
+ *   bien, así que el alta queda abierta.
+ * - `rejected`: el archivo no cumple las reglas (tipo o tamaño). Reintentar da
+ *   lo mismo, así que solo se anota.
+ */
+async function storeMissingAttachments(opts: {
   ticketId: string;
   createdById: string;
   files: File[];
-}): Promise<string[]> {
-  if (opts.files.length === 0) return [];
-  try {
-    const uploaded = await addFileAttachments({
-      entityType: "TICKET",
-      entityId: opts.ticketId,
-      storageKey: opts.ticketId,
-      files: opts.files,
-      uploadedById: opts.createdById,
-    });
-    return uploaded.errors;
-  } catch (err) {
-    console.error("[integrations:inbound] attachment upload failed", err);
-    return ["No se pudieron guardar los adjuntos"];
+  assertHeld: AssertLockHeld;
+}): Promise<{ failed: string[]; rejected: string[] }> {
+  const failed: string[] = [];
+  const rejected: string[] = [];
+  const valid: File[] = [];
+  for (const file of opts.files) {
+    const error = validateFile(file);
+    if (error) rejected.push(`${file.name}: ${error}`);
+    else valid.push(file);
+  }
+  if (valid.length === 0) return { failed, rejected };
+
+  const stored = await prisma.attachment.findMany({
+    where: { entityType: "TICKET", entityId: opts.ticketId, type: "file" },
+    select: { fileName: true, storagePath: true },
+  });
+  const pending = pendingAttachments(await Promise.all(valid.map(fingerprintFile)), stored);
+
+  for (const { file, fingerprint } of pending) {
+    await opts.assertHeld();
+    try {
+      const { errors } = await addFileAttachments({
+        entityType: "TICKET",
+        entityId: opts.ticketId,
+        storageKey: `${opts.ticketId}/${fingerprint}`,
+        files: [file],
+        uploadedById: opts.createdById,
+      });
+      failed.push(...errors);
+    } catch (err) {
+      console.error("[integrations:inbound] attachment upload failed", err);
+      failed.push(`${file.name}: No se pudo guardar el adjunto`);
+    }
+  }
+  return { failed, rejected };
+}
+
+const UNSAVED_HEADING = "**Adjuntos no guardados**";
+const UNSAVED_NOTE = /\n\n\*\*Adjuntos no guardados\*\*(?:\n- .*)+/;
+
+/** Deja en la descripción solo los fallos vigentes: un reintento puede haberlos resuelto. */
+async function syncUnsavedNote(ticketId: string, errors: string[]): Promise<void> {
+  const current = await prisma.ticket.findUnique({
+    where: { id: ticketId },
+    select: { description: true },
+  });
+  if (!current) return;
+  const lines = errors.map((e) => `- ${e.replace(/\s+/g, " ")}`).join("\n");
+  const note = errors.length > 0 ? `\n\n${UNSAVED_HEADING}\n${lines}` : "";
+  const description = UNSAVED_NOTE.test(current.description)
+    ? current.description.replace(UNSAVED_NOTE, () => note)
+    : current.description + note;
+  if (description !== current.description) {
+    await prisma.ticket.update({ where: { id: ticketId }, data: { description } });
   }
 }
 
-async function finalizeInboundTicket(opts: {
+/**
+ * Avisa al equipo una sola vez por ticket. La marca es la propia notificación:
+ * si algún administrador ya tiene la de este ticket, el aviso salió.
+ */
+async function notifyTeamOnce(opts: {
   ticket: InboundTicketRow;
+  data: NormalizedInbound;
+  justCreated: boolean;
+  assertHeld: AssertLockHeld;
+}): Promise<void> {
+  const { ticket, data } = opts;
+  const path = `/tickets/${ticket.id}`;
+  const admins = await prisma.user.findMany({
+    where: { role: "ADMINISTRADOR", isActive: true },
+    select: { id: true },
+  });
+  const adminIds = admins.map((a) => a.id);
+
+  if (adminIds.length > 0) {
+    const previous = await prisma.notification.findFirst({
+      where: { userId: { in: adminIds }, type: "ticket_new", link: path },
+      select: { id: true },
+    });
+    if (previous) return;
+  } else if (!opts.justCreated) {
+    // Sin administradores no queda marca. Solo avisa a Google Chat quien creó
+    // el ticket, para no repetirlo en cada reintento.
+    return;
+  }
+
+  await opts.assertHeld();
+  const code = ticketCode(ticket.prefix, ticket.number);
+  const title = `Nuevo ticket por ${channelLabel(ticket.originChannel)}`;
+  const fromLabel = data.senderName || data.senderEmail || data.senderPhone || "remitente desconocido";
+  // `notifyMany` también escribe en Google Chat; se omite ahí porque abajo va
+  // con su propio texto.
+  await notifyMany(
+    adminIds,
+    "ticket_new",
+    title,
+    `${fromLabel} escribió: ${code} «${ticket.title}» (borrador)`,
+    path,
+    true,
+  );
+  await sendGChatNotification(
+    "ticket_new",
+    title,
+    `${fromLabel} · ${code} · "${ticket.title}" · borrador pendiente de publicar`,
+    path,
+  );
+}
+
+type FinalizeOptions = {
+  ticketId: string;
   data: NormalizedInbound;
   loadedAudio: File[];
   loadedFiles: File[];
   loadErrors: string[];
-  notifyTeam: boolean;
-}): Promise<{ confirmationEmailSent: boolean }> {
-  const existingAttachments = await prisma.attachment.count({
-    where: { entityType: "TICKET", entityId: opts.ticket.id },
+  /** Si esta petición insertó la fila (y no la encontró ya creada). */
+  justCreated: boolean;
+};
+
+type FinalizeResult = { ticket: InboundTicketRow; confirmationEmailSent: boolean };
+
+/**
+ * Termina el alta con un bloqueo por ticket, para que dos peticiones con el
+ * mismo `externalRef` no suban ni avisen dos veces. Sin `externalRef` nadie
+ * más puede llegar a este ticket y no hace falta bloquear.
+ */
+function finalizeInboundTicket(opts: FinalizeOptions): Promise<FinalizeResult> {
+  if (!opts.data.externalRef) return finalizeWithLock(opts, async () => {});
+  return withAdvisoryLock(`inbound-ticket:${opts.ticketId}`, (assertHeld) =>
+    finalizeWithLock(opts, assertHeld),
+  );
+}
+
+async function finalizeWithLock(opts: FinalizeOptions, assertHeld: AssertLockHeld): Promise<FinalizeResult> {
+  // Se lee aquí, con el bloqueo ya tomado: mientras se esperaba, otra petición
+  // pudo terminar el alta o parte de ella.
+  const ticket: InboundTicketRow | null = await prisma.ticket.findUnique({
+    where: { id: opts.ticketId },
+    select: TICKET_LOOKUP,
+  });
+  if (!ticket) throw new Error(`El ticket inbound ${opts.ticketId} ya no existe`);
+  if (ticket.inboundReadyAt) {
+    return { ticket, confirmationEmailSent: Boolean(ticket.inboundConfirmationSentAt) };
+  }
+
+  const { failed, rejected } = await storeMissingAttachments({
+    ticketId: ticket.id,
+    createdById: ticket.createdById,
+    files: [...opts.loadedFiles, ...opts.loadedAudio],
+    assertHeld,
   });
 
-  const loadErrors = [...opts.loadErrors];
-  if (existingAttachments === 0) {
-    const uploadErrors = await storeAttachments({
-      ticketId: opts.ticket.id,
-      createdById: opts.ticket.createdById,
-      files: [...opts.loadedFiles, ...opts.loadedAudio],
-    });
-    loadErrors.push(...uploadErrors);
-  }
+  // Los `loadErrors` (el adjunto no se pudo descargar o leer) no dejan el alta
+  // abierta. Casi siempre son definitivos —enlace caducado, host bloqueado,
+  // base64 roto, tamaño— y el ticket no se cerraría nunca. Quedan anotados en
+  // la descripción, y si hay un reintento por otro motivo se vuelven a probar.
+  // Si ya está todo guardado, el fallo es de un enlace que caducó después.
+  const storedCount =
+    opts.loadErrors.length > 0
+      ? await prisma.attachment.count({ where: { entityType: "TICKET", entityId: ticket.id, type: "file" } })
+      : 0;
+  const loadErrors = storedCount >= opts.data.attachments.length ? [] : opts.loadErrors;
+  await syncUnsavedNote(ticket.id, [...loadErrors, ...rejected, ...failed]);
 
-  if (loadErrors.length > 0) {
-    const current = await prisma.ticket.findUnique({
-      where: { id: opts.ticket.id },
-      select: { description: true },
-    });
-    if (current && !current.description.includes("**Adjuntos no guardados**")) {
-      await prisma.ticket.update({
-        where: { id: opts.ticket.id },
-        data: {
-          description: `${current.description}\n\n**Adjuntos no guardados**\n${loadErrors.map((e) => `- ${e}`).join("\n")}`,
-        },
-      });
-    }
-  }
-
-  const code = ticketCode(opts.ticket.prefix, opts.ticket.number);
-  const path = `/tickets/${opts.ticket.id}`;
-  const portalUrl = inboundPortalUrl(APP_URL, opts.ticket.id, opts.ticket.clientId);
-  const displayName = opts.ticket.client?.name ?? opts.data.senderName ?? opts.ticket.inboundName ?? "ahí";
   const confirmTo =
-    normalizeEmail(opts.ticket.client?.email) ??
-    opts.data.senderEmail ??
-    normalizeEmail(opts.ticket.inboundEmail);
+    normalizeEmail(ticket.client?.email) ?? opts.data.senderEmail ?? normalizeEmail(ticket.inboundEmail);
 
-  let confirmationEmailSent = Boolean(opts.ticket.inboundConfirmationSentAt);
-  if (confirmTo && !opts.ticket.inboundConfirmationSentAt) {
+  let confirmationSentAt = ticket.inboundConfirmationSentAt;
+  // Sin destinatario no hay nada que enviar, y eso no es un fallo.
+  let emailFailed = false;
+  if (confirmTo && !confirmationSentAt) {
+    await assertHeld();
     try {
       await sendInboundTicketConfirmationEmail(
-        { name: displayName, email: confirmTo },
+        { name: ticket.client?.name ?? opts.data.senderName ?? ticket.inboundName ?? "ahí", email: confirmTo },
         {
-          code,
-          title: opts.ticket.title,
-          url: portalUrl,
-          channelLabel: channelLabel(opts.ticket.originChannel),
+          code: ticketCode(ticket.prefix, ticket.number),
+          title: ticket.title,
+          url: inboundPortalUrl(APP_URL, ticket.id, ticket.clientId),
+          channelLabel: channelLabel(ticket.originChannel),
         },
       );
-      confirmationEmailSent = true;
-      await prisma.ticket.update({
-        where: { id: opts.ticket.id },
-        data: { inboundConfirmationSentAt: new Date() },
-      });
+      confirmationSentAt = new Date();
     } catch (err) {
+      emailFailed = true;
       console.error("[integrations:inbound] confirmation email failed", err);
     }
+    if (confirmationSentAt) await markConfirmationSent(ticket.id, confirmationSentAt);
   }
 
-  if (opts.notifyTeam) {
-    const admins = await prisma.user.findMany({
-      where: { role: "ADMINISTRADOR", isActive: true },
-      select: { id: true },
-    });
-    const fromLabel =
-      opts.data.senderName || opts.data.senderEmail || opts.data.senderPhone || "remitente desconocido";
-    await notifyMany(
-      admins.map((a) => a.id),
-      "ticket_new",
-      `Nuevo ticket por ${channelLabel(opts.ticket.originChannel)}`,
-      `${fromLabel} escribió: ${code} «${opts.ticket.title}» (borrador)`,
-      path,
-    );
-    await sendGChatNotification(
-      "ticket_new",
-      `Nuevo ticket por ${channelLabel(opts.ticket.originChannel)}`,
-      `${fromLabel} · ${code} · "${opts.ticket.title}" · borrador pendiente de publicar`,
-      path,
-    );
-  }
+  await notifyTeamOnce({ ticket, data: opts.data, justCreated: opts.justCreated, assertHeld });
 
-  const attachmentsFailed = loadErrors.some((e) => e.includes("No se pudieron guardar"));
-  if (!attachmentsFailed) {
+  if (failed.length === 0 && !emailFailed) {
     await prisma.ticket.update({
-      where: { id: opts.ticket.id },
+      where: { id: ticket.id },
       data: { inboundReadyAt: new Date() },
     });
   } else {
     console.error("[integrations:inbound] partial failure, retry can resume", {
-      ticketId: opts.ticket.id,
-      loadErrors,
+      ticketId: ticket.id,
+      attachmentErrors: failed,
+      emailFailed,
     });
   }
 
-  return { confirmationEmailSent };
+  return { ticket, confirmationEmailSent: Boolean(confirmationSentAt) };
+}
+
+/**
+ * Registra el envío. Se insiste porque el correo ya salió: sin esta marca, el
+ * siguiente reintento lo mandaría otra vez.
+ */
+async function markConfirmationSent(ticketId: string, sentAt: Date): Promise<void> {
+  const maxAttempts = 3;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await prisma.ticket.update({
+        where: { id: ticketId },
+        data: { inboundConfirmationSentAt: sentAt },
+      });
+      return;
+    } catch (err) {
+      if (attempt === maxAttempts) throw err;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 200));
+    }
+  }
 }
 
 async function createTicketRow(opts: {
@@ -375,15 +488,14 @@ async function createTicketRow(opts: {
     } catch (err) {
       lastError = err;
       if (!isUniqueViolation(err)) throw err;
-      const targets = uniqueTargets(err);
-      const refClash = targets.some((t) => t.includes("external_ref") || t.includes("externalRef"));
-      if (refClash && opts.externalRef) {
+      // Otro alta se llevó el consecutivo: se pide el siguiente.
+      if (ticketUniqueClash(err) === "number") continue;
+      // Chocó `external_ref`, o Prisma no dice qué fue: si el ticket ya existe,
+      // otra petición con la misma referencia ganó la carrera.
+      if (opts.externalRef) {
         const existing = await findByExternalRef(opts.channel, opts.data.externalRef ?? opts.externalRef);
         if (existing) return { ticket: existing, created: false };
       }
-      const numberClash = targets.some((t) => t.includes("prefix") || t.includes("number"));
-      if (numberClash || targets.length === 0) continue;
-      throw err;
     }
   }
   throw lastError;
@@ -402,17 +514,17 @@ export async function createInboundDraftTicket(
       });
     }
     if (existing) {
-      const loaded = await loadInboundFiles(data);
-      const finalized = await finalizeInboundTicket({
-        ticket: existing,
+      // La transcripción ya está en la descripción desde que se creó la fila.
+      const { loadedAudio, loadedFiles, loadErrors } = await loadInboundFiles(data, { transcribe: false });
+      const { ticket, confirmationEmailSent } = await finalizeInboundTicket({
+        ticketId: existing.id,
         data,
-        ...loaded,
-        notifyTeam: false,
+        loadedAudio,
+        loadedFiles,
+        loadErrors,
+        justCreated: false,
       });
-      return resultFromTicket(existing, {
-        duplicate: true,
-        confirmationEmailSent: finalized.confirmationEmailSent,
-      });
+      return resultFromTicket(ticket, { duplicate: true, confirmationEmailSent });
     }
   }
 
@@ -423,7 +535,7 @@ export async function createInboundDraftTicket(
     return { ok: false, status: 500, error: "No hay un administrador activo al que atribuir el ticket" };
   }
 
-  const loaded = await loadInboundFiles(data);
+  const loaded = await loadInboundFiles(data, { transcribe: true });
 
   const titleSource =
     data.subject?.trim() ||
@@ -445,62 +557,30 @@ export async function createInboundDraftTicket(
   // al que se atribuye queda como revisor, igual que en un ticket de la app.
   const reviewerId = match.clientId ? null : createdById;
 
-  let created: { ticket: InboundTicketRow; created: boolean };
-  try {
-    created = await createTicketRow({
-      channel,
-      data,
-      title,
-      description,
-      createdById,
-      clientId: match.clientId,
-      planId: match.planId,
-      siteId: match.siteId,
-      prefix,
-      reviewerId,
-      externalRef: storedRef,
-    });
-  } catch (err) {
-    if (data.externalRef && isUniqueViolation(err)) {
-      const existing = await findByExternalRef(channel, data.externalRef);
-      if (existing) {
-        if (existing.inboundReadyAt) {
-          return resultFromTicket(existing, {
-            duplicate: true,
-            confirmationEmailSent: Boolean(existing.inboundConfirmationSentAt),
-          });
-        }
-        const finalized = await finalizeInboundTicket({
-          ticket: existing,
-          data,
-          ...loaded,
-          notifyTeam: false,
-        });
-        return resultFromTicket(existing, {
-          duplicate: true,
-          confirmationEmailSent: finalized.confirmationEmailSent,
-        });
-      }
-    }
-    throw err;
-  }
-
-  if (!created.created && created.ticket.inboundReadyAt) {
-    return resultFromTicket(created.ticket, {
-      duplicate: true,
-      confirmationEmailSent: Boolean(created.ticket.inboundConfirmationSentAt),
-    });
-  }
-
-  const finalized = await finalizeInboundTicket({
-    ticket: created.ticket,
+  const row = await createTicketRow({
+    channel,
     data,
-    ...loaded,
-    notifyTeam: created.created,
+    title,
+    description,
+    createdById,
+    clientId: match.clientId,
+    planId: match.planId,
+    siteId: match.siteId,
+    prefix,
+    reviewerId,
+    externalRef: storedRef,
   });
 
-  return resultFromTicket(created.ticket, {
-    duplicate: !created.created,
-    confirmationEmailSent: finalized.confirmationEmailSent,
+  // También pasa por aquí quien perdió la carrera del insert: bajo el bloqueo
+  // se ve qué dejó hecho la otra petición.
+  const { ticket, confirmationEmailSent } = await finalizeInboundTicket({
+    ticketId: row.ticket.id,
+    data,
+    loadedAudio: loaded.loadedAudio,
+    loadedFiles: loaded.loadedFiles,
+    loadErrors: loaded.loadErrors,
+    justCreated: row.created,
   });
+
+  return resultFromTicket(ticket, { duplicate: !row.created, confirmationEmailSent });
 }

@@ -28,7 +28,9 @@ Si `INTEGRATION_INBOUND_TOKEN` no está definido, responden `401` a todo.
 5. Sube adjuntos a Cloudflare R2. Las notas de voz se transcriben con OpenAI (`OPENAI_API_KEY`) y el audio original queda como adjunto.
 6. Asigna código de ticket, manda la confirmación por ZeptoMail si hay un correo, y responde el JSON para que n8n conteste por WhatsApp.
 
-`externalRef` (id de ejecución de n8n o id del mensaje) hace el POST idempotente: un reintento devuelve el ticket ya creado. La referencia se guarda por canal, así que el mismo id puede existir en correo y en WhatsApp. Si el primer intento creó el ticket y falló al guardar adjuntos, el reintento retoma esa parte.
+`externalRef` (id de ejecución de n8n o id del mensaje) hace el POST idempotente: un reintento devuelve el ticket ya creado. La referencia se guarda por canal, así que el mismo id puede existir en correo y en WhatsApp. Si el primer intento creó el ticket pero falló un adjunto, el correo de confirmación o el aviso al equipo, el reintento hace solo lo que falta: no repite archivos ya guardados ni un correo ya enviado. Un adjunto que no se pudo descargar o cuyo tipo no se admite no cuenta como pendiente; queda anotado en la descripción del ticket.
+
+Un adjunto o un correo fallido no cambia el código de respuesta, que sigue siendo `200`. `confirmationEmailSent: false` con un remitente con correo indica que conviene repetir el POST.
 
 Los adjuntos por `url` solo se descargan por HTTPS y desde hosts públicos.
 
