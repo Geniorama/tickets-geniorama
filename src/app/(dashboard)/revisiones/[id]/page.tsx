@@ -36,7 +36,7 @@ export default async function RevisionPage({ params }: { params: Promise<{ id: s
       }}
       initialToken={signProxyToken(review.id)}
       initialComments={listed.ok ? listed.comments : []}
-      ref={{ reviewId: review.id }}
+      reviewRef={{ reviewId: review.id }}
       mode="member"
       currentUserId={session.user.id}
       canManage={canManage}

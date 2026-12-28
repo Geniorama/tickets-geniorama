@@ -28,7 +28,7 @@ export default async function RevisionPublicaPage({ params }: { params: Promise<
       review={{ ...review, shareEnabled: true, shareToken: null }}
       initialToken={signProxyToken(review.id)}
       initialComments={listed.ok ? listed.comments : []}
-      ref={{ shareToken: token }}
+      reviewRef={{ shareToken: token }}
       mode="guest"
       currentUserId={null}
       canManage={false}
