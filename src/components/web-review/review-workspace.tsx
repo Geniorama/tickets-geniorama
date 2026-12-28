@@ -50,7 +50,7 @@ export function ReviewWorkspace({
   review,
   initialToken,
   initialComments,
-  ref: reviewRef,
+  reviewRef,
   mode: access,
   currentUserId,
   canManage,
@@ -59,7 +59,7 @@ export function ReviewWorkspace({
   review: WorkspaceReview;
   initialToken: string;
   initialComments: ReviewComment[];
-  ref: ReviewRef;
+  reviewRef: ReviewRef;
   mode: "member" | "guest";
   currentUserId: string | null;
   canManage: boolean;

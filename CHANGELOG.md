@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.177.2] — 2026-12-28
+
+### Corregido
+
+- Revisión web: la página de una revisión y la del enlace público fallaban con «Algo salió mal» porque pasaban la propiedad reservada `ref` desde un Server Component a un componente cliente. Ahora se llama `reviewRef`.
+
 ## [1.177.1] — 2026-12-28
 
 ### Añadido
