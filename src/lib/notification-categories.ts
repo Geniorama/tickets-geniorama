@@ -21,6 +21,7 @@ export const NOTIFICATION_CATEGORY_KEYS: NotificationCategory[] =
 export function notificationCategory(type: string): NotificationCategory | null {
   if (type === "mention") return "mentions";
   if (type === "ticket_comment" || type === "task_comment") return "comments";
+  if (type === "review_comment") return "comments";
   if (type.startsWith("ticket_")) return "tickets";
   if (type.startsWith("task_")) return "tasks";
   return null;

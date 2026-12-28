@@ -31,6 +31,10 @@ export const authConfig = {
       // propia página se la niega a quien no sea administrador.
       if (nextUrl.pathname === "/privacidad") return true;
 
+      // Enlace público de una revisión web: lo abre quien no tiene cuenta. Lo
+      // protege la llave larga de la dirección y que el equipo lo mantenga activo.
+      if (nextUrl.pathname.startsWith("/r/")) return true;
+
       // El widget del asistente en otros sitios: el script y el chat del
       // iframe no tienen sesión (la cookie no llega a un iframe de terceros);
       // se identifican con su propio token. /embed/conectar sí pide sesión.

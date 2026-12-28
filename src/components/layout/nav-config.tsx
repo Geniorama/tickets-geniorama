@@ -3,7 +3,7 @@ import {
   BarChart3, FolderKanban, ListTodo, TrendingUp, Server as ServerIcon, Globe,
   KeyRound, Plug, Sparkles, Repeat, Webhook, LayoutList, LayoutTemplate,
   CalendarClock, Wrench, Briefcase, ShieldCheck, Handshake, Target, Receipt,
-  History, FileText, MessageSquare, Gauge, MessagesSquare, MessageCircle,
+  History, FileText, MessageSquare, Gauge, MessagesSquare, MessageCircle, ScanSearch,
 } from "lucide-react";
 import { GenieIcon } from "@/components/ui/genie-icon";
 import type { AppKey, Role } from "@/generated/prisma";
@@ -74,6 +74,7 @@ export const APP_SECTIONS: Record<AppKey, NavSection[]> = {
   PROYECTOS: [
     { href: "/proyectos",                 label: "Proyectos",   icon: FolderKanban,   isRoot: true },
     { href: "/proyectos/reportes",        label: "Reportes de proyectos", icon: BarChart3 },
+    { href: "/revisiones",                label: "Revisión web", icon: ScanSearch },
     { href: "/tareas",                    label: "Tareas",      icon: ListTodo,       roles: STAFF },
     { href: "/tareas/plantillas",         label: "Plantillas de tarea", icon: LayoutTemplate, roles: STAFF, requires: "editar" },
     { href: "/admin/tareas-recurrentes",  label: "Recurrentes", icon: Repeat,         roles: ADMIN, requires: "gestionar" },
@@ -130,7 +131,7 @@ export const ALWAYS_VISIBLE: NavSection[] = [
 
 /** Rutas que pertenecen a un módulo pero no son sección propia del menú. */
 const EXTRA_PREFIXES: Partial<Record<AppKey, string[]>> = {
-  PROYECTOS: ["/proyectos", "/tareas", "/admin/tareas-recurrentes"],
+  PROYECTOS: ["/proyectos", "/tareas", "/revisiones", "/admin/tareas-recurrentes"],
   TICKETS:   ["/tickets", "/reportes", "/admin/tickets-recurrentes"],
   INFRAESTRUCTURA: ["/admin/sitios", "/admin/servicios"],
   PORTAL:    ["/mis-empresas", "/mis-planes", "/mis-servicios", "/informes"],

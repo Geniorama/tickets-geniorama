@@ -271,6 +271,7 @@ model Company {
   contacts     Contact[]
   deals        Deal[]
   crmActivities CrmActivity[]
+  webReviews    WebReview[]
 
   @@index([stage])
   @@map("companies")
@@ -508,6 +509,10 @@ model User {
   teamChatReads TeamChatRead[]
   teamChannels  TeamChannelMember[]
 
+  // Revisión web
+  webReviewsCreated WebReview[]        @relation("WebReviewCreatedBy")
+  webReviewComments WebReviewComment[] @relation("WebReviewCommentAuthor")
+
 
   @@map("users")
 }
@@ -725,6 +730,7 @@ model Project {
   hooks              Hook[]
   chatMessages       TeamMessage[]
   clientChannel      TeamChannel?
+  webReviews         WebReview[]
 
 
   @@map("projects")
@@ -1270,6 +1276,7 @@ model Site {
   tickets      Ticket[]
   vaultEntries VaultEntry[]
   recurringTickets RecurringTicketTemplate[] @relation("RecurringTicketSite")
+  webReviews       WebReview[]
 
   @@map("sites")
 }
@@ -2284,4 +2291,94 @@ model AgentMessage {
 
   @@index([channel, phone, createdAt])
   @@map("agent_messages")
+}
+
+
+// ─── Revisión web (tipo Markup.io) ───────────────────────────────────────────
+
+enum WebReviewEnv {
+  TEST
+  PRODUCTION
+}
+
+enum WebReviewStatus {
+  OPEN
+  CLOSED
+}
+
+enum WebReviewCommentStatus {
+  OPEN
+  RESOLVED
+}
+
+/// Una revisión: una URL de pruebas o producción sobre la que el equipo y el
+/// cliente dejan comentarios anclados a un punto de la página.
+///
+/// El sitio se carga a través de un proxy (`/rv/...`) dentro de un iframe
+/// aislado; ver `src/lib/web-review/`. `shareToken` abre la revisión a
+/// invitados sin cuenta mientras `shareEnabled` esté activo.
+model WebReview {
+  id           String          @id @default(cuid())
+  name         String
+  url          String
+  environment  WebReviewEnv    @default(TEST)
+  status       WebReviewStatus @default(OPEN)
+  shareToken   String?         @unique @map("share_token")
+  shareEnabled Boolean         @default(false) @map("share_enabled")
+
+  companyId   String? @map("company_id")
+  projectId   String? @map("project_id")
+  siteId      String? @map("site_id")
+  createdById String  @map("created_by_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  company   Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  project   Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  site      Site?              @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  createdBy User               @relation("WebReviewCreatedBy", fields: [createdById], references: [id])
+  comments  WebReviewComment[]
+
+  @@index([companyId])
+  @@index([projectId])
+  @@map("web_reviews")
+}
+
+/// Un comentario anclado. `selector` + `offsetX/Y` (porcentaje dentro del
+/// elemento) es el ancla principal; `docX/docY` queda de respaldo si el
+/// elemento ya no existe. Las respuestas cuelgan de `parentId`.
+model WebReviewComment {
+  id       String  @id @default(cuid())
+  reviewId String  @map("review_id")
+  parentId String? @map("parent_id")
+
+  /// Ruta + query de la página dentro del sitio, p. ej. `/servicios?x=1`.
+  pagePath      String  @map("page_path")
+  selector      String? @db.Text
+  offsetX       Float?  @map("offset_x")
+  offsetY       Float?  @map("offset_y")
+  docX          Float?  @map("doc_x")
+  docY          Float?  @map("doc_y")
+  viewportWidth Int?    @map("viewport_width")
+
+  body   String                 @db.Text
+  status WebReviewCommentStatus @default(OPEN)
+
+  authorId   String? @map("author_id")
+  guestName  String? @map("guest_name")
+  guestEmail String? @map("guest_email")
+
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  resolvedAt DateTime? @map("resolved_at")
+
+  review  WebReview          @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  parent  WebReviewComment?  @relation("WebReviewReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies WebReviewComment[] @relation("WebReviewReplies")
+  author  User?              @relation("WebReviewCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([reviewId, pagePath])
+  @@index([parentId])
+  @@map("web_review_comments")
 }

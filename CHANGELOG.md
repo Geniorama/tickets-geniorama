@@ -14,6 +14,17 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.177.0] — 2026-12-28
+
+### Añadido
+- **Revisión web** (Proyectos → «Revisión web»): el equipo registra una URL de pruebas o producción y revisa el sitio dentro de la app, dejando comentarios anclados a un punto de la página, con respuestas, resolver/reabrir, vista de escritorio, tableta y móvil, y cierre de la revisión. Los clientes de la empresa o del proyecto comentan con su cuenta.
+- Enlace público opcional por revisión (`/r/{llave}`) para invitados sin cuenta, que comentan con su nombre. Se puede desactivar o regenerar.
+- El sitio se carga mediante un proxy (`/rv/...`) dentro de un iframe aislado, de solo lectura: los formularios del sitio no se envían. Solo contacta con el host de la revisión, bloquea destinos internos y cada respuesta lleva `Content-Security-Policy: sandbox`.
+- Aviso al creador de la revisión cuando alguien comenta.
+
+### Limitaciones conocidas
+- Sitios con login propio, SPAs con router del lado del cliente o protegidos contra bots pueden no cargar bien en el proxy.
+
 ### Corregido
 - Un reintento de n8n sobre un ticket inbound a medias sube solo los adjuntos que faltan y vuelve a intentar el correo de confirmación si había fallado, sin repetir lo que ya salió.
 - Dos webhooks simultáneos con el mismo `externalRef` ya no duplican adjuntos, correo ni aviso al equipo.
