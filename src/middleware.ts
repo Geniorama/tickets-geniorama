@@ -28,6 +28,6 @@ export const config = {
     // No expone nada: solo escucha avisos, no lee datos.
     // Igual el manifest: el navegador lo pide sin cookies y, redirigido al login,
     // la app no se puede instalar.
-    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.png$|api/logout|api/cron|api/integrations|api/v1|api/embed|api/oauth|api/mcp|\\.well-known|swagger-ui).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.png$|api/logout|api/cron|api/integrations|api/v1|api/embed|rv/|api/oauth|api/mcp|\\.well-known|swagger-ui).*)",
   ],
 };
