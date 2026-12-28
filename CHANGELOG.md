@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.177.1] — 2026-12-28
+
+### Añadido
+
+- Acción manual «Ver error por código»: dado el código de la pantalla de error, busca en el log de PM2 el tipo de fallo sin imprimir líneas del log.
+
 ## [1.177.0] — 2026-12-28
 
 ### Añadido
