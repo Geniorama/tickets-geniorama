@@ -14,6 +14,12 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+## [1.178.0] — 2026-12-28
+
+### Añadido
+
+- MCP: herramientas de Revisión web. `review_list`, `review_get` y `review_list_comments` leen las revisiones y sus comentarios en hilos (con página y selector del elemento); `review_reply` y `review_set_comment_status` responden y resuelven o reabren, solo para el equipo y con escritura permitida. Respetan el mismo acceso que la pantalla.
+
 ## [1.177.2] — 2026-12-28
 
 ### Corregido
