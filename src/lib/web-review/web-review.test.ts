@@ -82,3 +82,18 @@ test("safe-url: bloquea destinos internos, admite http y https", async () => {
   assert.ok(sameSiteHost("www.a.com", "A.com"));
   assert.ok(!sameSiteHost("evil-a.com", "a.com"));
 });
+
+test("groupThreads: raíces y respuestas por antigüedad, sin respuestas huérfanas", async () => {
+  const { groupThreads } = await import("./threads");
+  const at = (m: number) => new Date(2026, 0, 1, 0, m);
+  const threads = groupThreads([
+    { id: "r2", parentId: null, createdAt: at(5) },
+    { id: "a2", parentId: "r1", createdAt: at(4) },
+    { id: "r1", parentId: null, createdAt: at(1) },
+    { id: "a1", parentId: "r1", createdAt: at(2) },
+    { id: "huerfana", parentId: "borrada", createdAt: at(3) },
+  ]);
+  assert.deepEqual(threads.map((t) => t.id), ["r1", "r2"]);
+  assert.deepEqual(threads[0].replies.map((r) => r.id), ["a1", "a2"]);
+  assert.deepEqual(threads[1].replies, []);
+});
