@@ -16,7 +16,8 @@
 
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { findClient, issueClientToken, type AgentClient } from "@/lib/api/agent";
+import { billingOf, findClient, issueClientToken, type AgentClient } from "@/lib/api/agent";
+import { BILLING_NOT_AUTHORIZED_MESSAGE, NO_BILLING_HISTORY_MESSAGE, isBillingQuestion } from "@/lib/genia/billing-question";
 import { isStaff } from "@/lib/roles";
 import { getAccessibleApps } from "@/lib/access/can";
 import { issueAgentMcpToken } from "@/lib/mcp/agent-token";
@@ -147,6 +148,23 @@ function extractReply(raw: string): string | null {
 export type AskResult = { ok: true; reply: string } | { ok: false; error: string };
 
 /**
+ * La respuesta a una pregunta de facturación que no necesita al modelo: no hay
+ * historial, o la persona no puede verlo. `null` si le toca al workflow. Un
+ * fallo al consultar es un error, nunca «no hay historial».
+ */
+async function billingAnswer(client: AgentClient, message: string): Promise<AskResult | null> {
+  if (!isBillingQuestion(message)) return null;
+  try {
+    const billing = await billingOf(client);
+    if (!billing.available) return { ok: true, reply: BILLING_NOT_AUTHORIZED_MESSAGE };
+    return billing.hasHistory ? null : { ok: true, reply: NO_BILLING_HISTORY_MESSAGE };
+  } catch (e) {
+    console.error("[agent-chat] fallo al consultar la facturación", e);
+    return { ok: false, error: "No pudimos consultar tu facturación ahora. Inténtalo en un momento." };
+  }
+}
+
+/**
  * Manda un mensaje al workflow y devuelve su respuesta. La petición va firmada
  * como los hooks (`X-Geniorama-Signature: sha256=<hmac del cuerpo>`), con el
  * secreto del canal: el workflow debe comprobarla antes de usar el token.
@@ -167,6 +185,11 @@ export async function askAgent(input: {
   const who = await findAgentUser(input.userId);
   if (!who) return { ok: false, error: "No encontramos tu cuenta." };
   if (who.kind === "client" && !who.agentEnabled) return { ok: false, error: "Tu plan no incluye el asistente." };
+
+  if (who.kind === "client") {
+    const answer = await billingAnswer(who.client, input.message);
+    if (answer) return answer;
+  }
 
   const sentAt = new Date().toISOString();
   const common = {
