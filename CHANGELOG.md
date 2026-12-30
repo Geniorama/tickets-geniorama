@@ -14,6 +14,11 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+### Seguridad
+
+- GENIA respeta el permiso «Mi facturación» (AG·P-28). `/agent/context`, que usan el chat y WhatsApp, entregaba las facturas a cualquier cliente aunque no tuviera el módulo; ahora exige el mismo nivel que la pantalla, por perfil o por excepción explícita. Sin él, `billing` llega con `available: false` y un `reason` que indica a GENIA que responda que no tiene acceso, sin decir si hay facturas.
+- El historial que recibe GENIA (chat, `/agent/clients/by-phone` y `/agent/messages`) omite sus respuestas anteriores sobre facturación si el cliente no tiene ese permiso.
+
 ## [1.178.0] — 2026-12-28
 
 ### Añadido

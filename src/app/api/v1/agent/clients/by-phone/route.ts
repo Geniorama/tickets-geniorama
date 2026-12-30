@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, apiOk, requireAgentActor } from "@/lib/api/respond";
 import { findClient, issueClientToken } from "@/lib/api/agent";
+import { historyWithoutBilling } from "@/lib/genia/billing-access";
 import { HISTORY_DEFAULT, HISTORY_MAX, phoneToE164, recentHistory } from "@/lib/api/agent-messages";
 
 /**
@@ -11,7 +12,8 @@ import { HISTORY_DEFAULT, HISTORY_MAX, phoneToE164, recentHistory } from "@/lib/
  * Igual que `/agent/client?phone=`, más `history`: los últimos mensajes de esa
  * conversación (role user/assistant, del más viejo al más nuevo) para que el
  * agente tenga contexto. 404 si el teléfono no es de ningún cliente; 409 si
- * está en varias cuentas. `history` solo viaja si el agente está habilitado.
+ * está en varias cuentas. `history` solo viaja si el agente está habilitado, y
+ * sin las respuestas sobre facturación si el cliente no tiene «Mi facturación».
  */
 
 export const dynamic = "force-dynamic";
@@ -40,6 +42,6 @@ export async function GET(req: Request) {
     agentEnabled,
     clientToken: token?.token ?? null,
     clientTokenExpiresAt: token?.expiresAt ?? null,
-    history: agentEnabled && limit > 0 ? await recentHistory(p.e164, limit) : [],
+    history: agentEnabled && limit > 0 ? await historyWithoutBilling(client, await recentHistory(p.e164, limit)) : [],
   });
 }

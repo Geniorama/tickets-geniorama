@@ -19,6 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { findClient, issueClientToken, type AgentClient } from "@/lib/api/agent";
 import { isStaff } from "@/lib/roles";
 import { getAccessibleApps } from "@/lib/access/can";
+import { historyWithoutBilling } from "@/lib/genia/billing-access";
 import { issueAgentMcpToken } from "@/lib/mcp/agent-token";
 import type { Role } from "@/generated/prisma";
 import { mcpResourceUrl } from "@/lib/oauth/config";
@@ -210,6 +211,7 @@ export async function askAgent(input: {
     const token = issueClientToken(config.key.id, client.id);
     payload = {
       ...common,
+      history: await historyWithoutBilling(client, common.history),
       audience: "client",
       client: { id: client.id, name: client.name, email: client.email, companies: client.companies },
       clientToken: token.token,
