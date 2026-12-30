@@ -335,6 +335,10 @@ modelo «mi correo es otro@…», no hay forma de leer lo de otro. Si vence a mi
 de una conversación la respuesta es `403` con `client_token_invalido`: basta
 con volver a llamar a `/agent/client`.
 
+Si falla la base de datos al consultarlo, `/agent/context` responde `503` con
+`{ "ok": false, "error": "…" }`. Se puede reintentar; no significa que el cliente
+no tenga datos.
+
 ### La llave
 
 Una sola llave, atada a una **cuenta del equipo** creada para el agente (p. ej.
@@ -422,11 +426,15 @@ El chat aparece en el menú del cliente solo cuando las tres cosas están puesta
 y su plan incluye el agente.
 
 Una pregunta directa de facturación («¿Cuánto debo?», «¿Tengo facturas
-pendientes?») de un cliente **sin ninguna factura**, o cuando `billing.available`
+pendientes?», «¿Cuál fue mi última factura?», «¿Estoy al día?») de un cliente **sin ninguna factura**, o cuando `billing.available`
 es `false`, la contesta la plataforma y no llega al webhook. El resto, incluidas
 las de clientes con facturas, sigue yendo al workflow. En WhatsApp responde
 siempre el workflow, con `billing.hasHistory` y `billing.message` de
 `/agent/context`.
+
+Lo ambiguo («¿Cuál es mi saldo?», que puede ser el de horas) y lo mixto
+(«¿Cuánto debo y cómo va mi ticket?») siempre van al workflow. Si este falla, el
+cliente ve el error y no «sin historial»: sería contestar otra cosa.
 
 Lo que recibe el webhook:
 

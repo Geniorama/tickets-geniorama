@@ -31,14 +31,20 @@ const FILLER = new RegExp(
 );
 
 const DOCS = "(?:facturas?|cobros?|pagos?|deudas?|saldos?)";
-const OPEN = "(?:pendientes?|vencid[oa]s?|por pagar|sin pagar)";
+const OPEN = "(?:pendientes?(?: (?:de|por) (?:pago|pagar))?|vencid[oa]s?|por pagar|sin pagar)";
 
 const QUESTIONS = [
   /^(?:cuanto|cuanto dinero|cuanta plata) (?:(?:les?|te) )?(?:debo|debemos|adeudo|adeudamos)(?: pagar)?(?: a (?:geniorama|ustedes))?(?: en total)?$/,
   /^(?:cuanto|cuanto dinero|cuanta plata) (?:tengo|tenemos) (?:pendiente )?(?:por|que|de|para) pagar$/,
+  /^cuanto es (?:mi|la|nuestra) deuda(?: total| pendiente)?$/,
   /^(?:les? )?(?:debo|debemos) (?:algo|dinero|plata|alguna factura)(?: a (?:geniorama|ustedes))?$/,
   new RegExp(`^(?:si )?(?:tengo|tenemos|hay) (?:algun[oa]?s? )?${DOCS} ${OPEN}$`),
   /^(?:si )?(?:tengo|tenemos|hay) (?:algun[oa]?s? )?(?:facturas?|deudas?)$/,
+  /^(?:si )?(?:tengo|tenemos|hay) algo (?:pendiente )?(?:por|que|de|para) pagar$/,
+  new RegExp(`^(?:que|cuales) facturas (?:tengo|tenemos)(?: ${OPEN})?$`),
+  /^(?:cual (?:es|fue) )?(?:mi|nuestra) ultima factura$/,
+  // «Al día» con otra cosa («con mis tickets») no es de facturación.
+  /^(?:si )?(?:estoy|estamos) al dia(?: (?:con|en) (?:(?:mis|los|las|nuestros|nuestras) )?(?:pagos|facturas))?$/,
   // «Mi saldo» a secas no: también puede ser el de la bolsa de horas.
   /^(?:cual es |cuales son )?(?:el |la |las |los )?(?:mi |mis )?(?:deuda|saldo pendiente|saldo por pagar|estado de cuenta|facturacion|facturas|historial de (?:facturacion|facturas|pagos))$/,
   new RegExp(`^(?:cual es |cuales son )?(?:mi|mis|las|los) (?:facturas?|cobros?|pagos?) ${OPEN}$`),

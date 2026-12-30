@@ -16,7 +16,8 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ### Corregido
 
-- GENIA: a un cliente sin facturas que pregunta «¿Cuánto debo?» le responde «No hay historial de facturación registrado en tu cuenta…» en lugar de un error técnico. En el chat de la plataforma lo contesta la propia plataforma, sin pasar por el modelo; para WhatsApp y las demás preguntas, `/agent/context` añade `billing.hasHistory` y `billing.message`, que distinguen «sin historial» de «al día». Si falla la consulta se muestra un error, no «sin historial».
+- GENIA: a un cliente sin facturas que pregunta «¿Cuánto debo?» le responde «No hay historial de facturación registrado en tu cuenta…» en lugar de un error técnico. En el chat de la plataforma lo contesta la propia plataforma, sin pasar por el modelo; para WhatsApp y las demás preguntas, `/agent/context` añade `billing.hasHistory` y `billing.message`, que distinguen «sin historial» de «al día». Si falla la consulta se muestra un error, no «sin historial». Reconoce también «¿Cuál fue mi última factura?», «¿Estoy al día?», «¿Tengo algo por pagar?», «¿Qué facturas tengo?», «¿Cuánto es mi deuda?» y «¿Tengo facturas pendientes de pago?».
+- API: si falla la base de datos, `/agent/context` responde `503` con un error JSON genérico en lugar de un 500 sin cuerpo; el detalle queda solo en el registro del servidor.
 
 ## [1.178.0] — 2026-12-28
 

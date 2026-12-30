@@ -495,6 +495,8 @@ function agentPaths() {
         responses: {
           "200": okWith("context", { type: "object" }),
           ...commonErrors(AGENT_ERRORS),
+          ...notFound("El cliente"),
+          "503": { description: "No se pudo consultar la base de datos. Se puede reintentar.", content: { "application/json": { schema: errorRef } } },
         },
       },
     },
