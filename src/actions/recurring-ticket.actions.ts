@@ -256,7 +256,8 @@ export async function deleteRecurringTicket(id: string) {
  * Abre ya el ticket de esta recurrencia, sin esperar al barrido.
  *
  * Se usa para probar una programación recién escrita y para adelantar el
- * mantenimiento de un mes concreto.
+ * mantenimiento de un mes concreto. Es una decisión explícita, así que puede
+ * abrir un ticket extra aunque el periodo ya tenga el suyo.
  */
 export async function runRecurringTicketNow(id: string) {
   const session = await requireCan("TICKETS", "gestionar");
@@ -268,9 +269,12 @@ export async function runRecurringTicketNow(id: string) {
   if (!tpl) return { error: "Recurrencia no encontrada" };
   if (!tpl.isActive) return { error: "La recurrencia está pausada" };
 
-  const ticket = await generarTicketRecurrente(tpl, session.user.id, { forzar: true });
+  const ticket = await generarTicketRecurrente(tpl, { tipo: "MANUAL", actor: session.user });
   if (!ticket) return { error: "Otra ejecución ya generó este ticket. Recarga la lista." };
-  await avisarTicketRecurrente(tpl, ticket, session.user.name ?? "Alguien del equipo");
+  await avisarTicketRecurrente(tpl, ticket, {
+    id: session.user.id,
+    name: session.user.name ?? "Alguien del equipo",
+  });
 
   revalidatePath(LISTA);
   revalidatePath("/tickets");

@@ -119,6 +119,13 @@ enum TaskStatus {
   COMPLETADO
 }
 
+/// Quién disparó la instancia de una recurrencia: el barrido o una persona con
+/// «Generar ahora».
+enum TicketRecurrenceOrigin {
+  AUTOMATICA
+  MANUAL
+}
+
 enum RecurrenceFrequency {
   DIARIA
   SEMANAL
@@ -559,6 +566,12 @@ model Ticket {
   /// `SetNull` y no cascada: borrar la programación de un mantenimiento no
   /// puede llevarse los tickets que ya se atendieron y facturaron.
   recurringTemplateId String? @map("recurring_template_id")
+  /// El periodo que ocupa dentro de su recurrencia (`SEMANAL:2026-11-16`, ver
+  /// src/lib/recurrence-period.ts). Único por plantilla. Nulo en los extras de
+  /// «Generar ahora» y en lo anterior a esta columna.
+  recurrencePeriod String? @map("recurrence_period")
+  /// Nulo si no salió de una recurrencia o si es anterior a esta columna.
+  recurrenceOrigin TicketRecurrenceOrigin? @map("recurrence_origin")
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -573,6 +586,7 @@ model Ticket {
 
   recurringTemplate RecurringTicketTemplate? @relation("RecurringTicketGenerated", fields: [recurringTemplateId], references: [id], onDelete: SetNull)
 
+  @@unique([recurringTemplateId, recurrencePeriod])
   @@index([recurringTemplateId])
   @@index([originChannel])
   @@map("tickets")

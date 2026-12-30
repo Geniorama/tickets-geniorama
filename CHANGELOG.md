@@ -14,6 +14,10 @@ Las funciones nuevas, aunque sean grandes, siguen siendo MINOR.
 
 ## [Unreleased]
 
+### Corregido
+
+- Tickets recurrentes: la base de datos impide más de una instancia automática de la misma recurrencia en un periodo, aunque las ejecuciones sean simultáneas o la instancia anterior ya se haya cerrado. Los periodos no dependen de la zona horaria del servidor. El historial distingue la generación automática, «Generar ahora» y la creación manual. Los tickets existentes no se modifican; scripts/duplicados-recurrentes.ts informa los duplicados anteriores.
+
 ## [1.178.0] — 2026-12-28
 
 ### Añadido
