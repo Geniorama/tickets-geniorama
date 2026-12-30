@@ -32,6 +32,7 @@ import { getPlanUsedHours } from "@/lib/time-entries";
 import { STATUS_LABELS } from "@/lib/status-labels";
 import { normalizePhone } from "@/lib/crm/phone";
 import { facturasDeCliente } from "@/lib/billing/portal";
+import { NO_BILLING_HISTORY_MESSAGE } from "@/lib/genia/billing-question";
 import { checkSite } from "@/lib/infra/site-check";
 import { notify, notifyMany } from "@/lib/notify";
 import { notifyMentions } from "@/lib/mentions";
@@ -319,7 +320,7 @@ async function servicesOf(companyIds: string[]) {
   }));
 }
 
-async function billingOf(client: AgentClient) {
+export async function billingOf(client: AgentClient) {
   // «Mi facturación» la autoriza un administrador cliente por cliente: el bot
   // no puede ser una puerta trasera a lo que la plataforma no le enseña.
   if (!(await canOpenModule(client, "PORTAL_FACTURACION"))) {
@@ -327,8 +328,13 @@ async function billingOf(client: AgentClient) {
   }
   const facturas = await facturasDeCliente(client.id);
   const pendientes = facturas.filter((f) => f.estado !== "PAGADA");
+  // Sin historial no es lo mismo que al día, y con la lista vacía y un total en
+  // cero el modelo no los distingue: se le dice, con la frase que debe usar.
+  const hasHistory = facturas.length > 0;
   return {
     available: true as const,
+    hasHistory,
+    message: hasHistory ? null : NO_BILLING_HISTORY_MESSAGE,
     totalPending: pendientes.reduce((s, f) => s + f.falta, 0),
     currency: "COP",
     pending: pendientes.map((f) => ({

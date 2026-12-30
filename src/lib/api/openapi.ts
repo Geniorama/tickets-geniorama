@@ -490,7 +490,7 @@ function agentPaths() {
         tags: ["Agente"],
         summary: "Todo lo del cliente en una llamada",
         description:
-          "Planes (vencimiento, días restantes, horas usadas y disponibles), tickets abiertos y cerrados en los últimos 30 días, proyectos con su avance, servicios (dominio, hosting, SSL…) con su vencimiento, sitios y —si tiene autorizada «Mi facturación»— facturas pendientes con link de pago. Requiere `agent`.",
+          "Planes (vencimiento, días restantes, horas usadas y disponibles), tickets abiertos y cerrados en los últimos 30 días, proyectos con su avance, servicios (dominio, hosting, SSL…) con su vencimiento, sitios y —si tiene autorizada «Mi facturación»— facturas pendientes con link de pago. `billing.hasHistory` es `false` si no tiene ninguna factura, ni pendiente ni pagada; entonces `billing.message` trae la frase para el cliente. Requiere `agent`.",
         parameters: [CLIENT_QUERY],
         responses: {
           "200": okWith("context", { type: "object" }),

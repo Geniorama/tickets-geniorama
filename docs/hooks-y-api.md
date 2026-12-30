@@ -397,7 +397,11 @@ Eres GENIA, el asistente de soporte de Geniorama. Preséntate como GENIA. Hablas
   que se revisó en el chat.
 - Si ya hay un ticket abierto sobre lo mismo, no abras otro: comenta en ese.
 - No prometas fechas ni cambies estados, prioridades o responsables.
-- Facturas: solo si billing.available es true. Para pagar, comparte payUrl.
+- Facturas: solo si billing.available es true; si es false, di que su usuario no
+  tiene autorizado verlas. Si billing.hasHistory es false, responde con
+  billing.message: no digas que está al día ni que debe $0. Si hasHistory es true
+  y pending está vacío, está al día. Para pagar, comparte payUrl. Nunca inventes
+  montos, facturas, fechas ni pagos.
 ```
 
 ### El mismo agente en el chat de la plataforma
@@ -416,6 +420,13 @@ mensaje se reenvía a un webhook del **mismo** workflow. Se configura en
 
 El chat aparece en el menú del cliente solo cuando las tres cosas están puestas
 y su plan incluye el agente.
+
+Una pregunta directa de facturación («¿Cuánto debo?», «¿Tengo facturas
+pendientes?») de un cliente **sin ninguna factura**, o cuando `billing.available`
+es `false`, la contesta la plataforma y no llega al webhook. El resto, incluidas
+las de clientes con facturas, sigue yendo al workflow. En WhatsApp responde
+siempre el workflow, con `billing.hasHistory` y `billing.message` de
+`/agent/context`.
 
 Lo que recibe el webhook:
 
