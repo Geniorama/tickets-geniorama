@@ -244,6 +244,11 @@ export const ACTIVITY_ACTIONS: readonly ActivityAction[] = [
   // aparte, son la programación de un ticket. Como esa ficha no vive en
   // /tickets/<id>, cada entrada lleva su propio enlace en `meta.href`.
   { key: "ticket.recurrence_created", entity: "TICKET", label: "programó un ticket recurrente", tone: "create" },
+  // De dónde salió un ticket. El abierto a mano es `ticket.created`; estos dos
+  // lo sustituyen cuando viene de una recurrencia, nunca lo acompañan.
+  { key: "ticket.recurrence_auto_generated", entity: "TICKET", label: "generó el ticket automáticamente por su recurrencia", tone: "create" },
+  { key: "ticket.recurrence_manual_generated", entity: "TICKET", label: "generó el ticket desde su recurrencia con «Generar ahora»", tone: "create" },
+  // Ya no se escribe: hasta la v1.178.0 se usó para las dos cosas y no dice cuál fue.
   { key: "ticket.recurrence_generated", entity: "TICKET", label: "lo generó una recurrencia",    tone: "create" },
   { key: "ticket.recurrence_updated",entity: "TICKET", label: "editó una recurrencia",         tone: "update" },
   { key: "ticket.recurrence_paused",  entity: "TICKET", label: "pausó una recurrencia",         tone: "move" },

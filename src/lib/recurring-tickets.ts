@@ -14,15 +14,16 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma, RecurringTicketTemplate } from "@/generated/prisma";
 import { ticketPrefix } from "@/lib/ticket-code";
-import { computeNextRunAt } from "@/lib/recurrence";
+import { isUniqueViolation, ticketUniqueClash } from "@/lib/prisma-errors";
+import { periodoDe, resolverProgramacion, type Periodo } from "@/lib/recurrence-period";
 import { normalizeChecklistGroups } from "@/lib/checklist";
 import { createChecklistGroups } from "@/lib/checklists";
 import { notify } from "@/lib/notify";
 import { sendGChatNotification } from "@/lib/gchat";
 import { sendTicketAssignedEmail } from "@/lib/email";
-import { emitTicketHook } from "@/lib/hooks/dispatch";
-import { format, startOfDay, startOfMonth, startOfWeek } from "date-fns";
-import { recordActivity } from "@/lib/activity/record";
+import { emitHook } from "@/lib/hooks/dispatch";
+import { ticketPayload } from "@/lib/hooks/payload";
+import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
 const APP_URL = process.env.AUTH_URL ?? "http://localhost:3000";
@@ -68,83 +69,79 @@ async function siguienteNumero(tx: Prisma.TransactionClient, prefix: string): Pr
 }
 
 /**
- * Avanza la programación encadenando desde `nextRunAt` y no desde ahora.
+ * Quién dispara la generación.
  *
- * Importa cuando el barrido se salta un día o alguien genera a mano: la cadencia
- * la marca el calendario previsto, no el momento en que se ejecutó. Si no, una
- * mensual atendida con dos días de retraso se iría corriendo mes a mes.
+ * `AUTOMATICA` es el barrido: una instancia por periodo como mucho. `MANUAL` es
+ * una persona con «Generar ahora», que puede abrir extras a propósito.
  */
-export function avanzarProgramacion(tpl: RecurringTicketTemplate, ahora: Date): Date {
-  const pattern = {
-    frequency: tpl.frequency,
-    interval: tpl.interval,
-    daysOfWeek: tpl.daysOfWeek,
-    dayOfMonth: tpl.dayOfMonth,
-  };
+export type OrigenGeneracion =
+  | { tipo: "AUTOMATICA" }
+  | { tipo: "MANUAL"; actor: { id: string; name?: string | null } };
 
-  let next = tpl.nextRunAt;
-  if (next.getTime() <= ahora.getTime()) {
-    do {
-      next = computeNextRunAt(next, pattern);
-    } while (next.getTime() <= ahora.getTime());
-  }
-  return next;
+export type TicketGenerado = { id: string; title: string; url: string };
+
+/** Cuántas veces se rehace la transacción si choca con otra alta simultánea. */
+const MAX_INTENTOS = 5;
+
+/**
+ * La instancia que ya ocupa este periodo, si la hay.
+ *
+ *   · La que tiene su clave, en cualquier estado: cerrarla o anularla no
+ *     libera el periodo.
+ *   · Cualquiera sin origen creada en esas fechas: es anterior a la clave (o la
+ *     abrió la versión vieja durante un despliegue) y no se sabe más de ella.
+ *   · Un extra de «Generar ahora», o una instancia de cuando la recurrencia
+ *     tenía otra frecuencia, creados en esas fechas y todavía abiertos.
+ *
+ * La de un periodo anterior no cuenta aunque siga abierta o se creara con
+ * retraso dentro de este: tiene su propia clave.
+ */
+function instanciaDelPeriodo(
+  tx: Prisma.TransactionClient,
+  tpl: Pick<RecurringTicketTemplate, "id" | "frequency">,
+  periodo: Periodo,
+): Promise<{ id: string } | null> {
+  const enFechas = { createdAt: { gte: periodo.inicio, lt: periodo.fin } };
+  const abierta = { status: { notIn: ["CERRADO" as const, "ANULADO" as const] } };
+
+  return tx.ticket.findFirst({
+    where: {
+      recurringTemplateId: tpl.id,
+      OR: [
+        { recurrencePeriod: periodo.clave },
+        { recurrencePeriod: null, recurrenceOrigin: null, ...enFechas },
+        { recurrencePeriod: null, ...enFechas, ...abierta },
+        { NOT: { recurrencePeriod: { startsWith: `${tpl.frequency}:` } }, ...enFechas, ...abierta },
+      ],
+    },
+    select: { id: true },
+  });
 }
 
 /**
- * Cuándo empieza el periodo en el que cae `ahora`, según la frecuencia:
- * día, semana (desde el lunes) o mes calendario.
- */
-export function inicioDelPeriodo(tpl: Pick<RecurringTicketTemplate, "frequency">, ahora: Date): Date {
-  if (tpl.frequency === "DIARIA") return startOfDay(ahora);
-  if (tpl.frequency === "MENSUAL") return startOfMonth(ahora);
-  return startOfWeek(ahora, { weekStartsOn: 1 });
-}
-
-export type TicketGenerado ={ id: string; title: string; url: string };
-
-/**
- * Crea el ticket y adelanta la programación, todo en una transacción.
+ * Crea el ticket, adelanta la programación y deja el origen en el historial,
+ * todo en una transacción. Devuelve null si no había nada que crear.
  *
  * Los avisos van fuera y después: anunciar en Google Chat un ticket que luego
  * revierte es peor que no anunciarlo.
  *
- * `actorId` es quien queda como autor. El barrido usa el creador de la
- * plantilla; el botón «Generar ahora», a quien lo pulsa — así el historial
- * distingue el ticket que salió solo del que alguien adelantó.
+ * Contra las ejecuciones simultáneas hay dos barreras. La primera es reclamar
+ * `nextRunAt`, que además bloquea la plantilla hasta confirmar. La segunda es
+ * el índice único `(recurring_template_id, recurrence_period)`, que vale
+ * también para quien no pase por aquí.
  */
 export async function generarTicketRecurrente(
   tpl: RecurringTicketTemplate,
-  actorId: string,
-  opciones: { ahora?: Date; avanzar?: boolean; forzar?: boolean } = {},
+  origen: OrigenGeneracion,
+  opciones: { ahora?: Date } = {},
 ): Promise<TicketGenerado | null> {
   const ahora = opciones.ahora ?? new Date();
+  const automatica = origen.tipo === "AUTOMATICA";
+  const autorId = automatica ? tpl.createdById : origen.actor.id;
 
-  // Un periodo, una instancia. Una semanal con varios días marcados (mar y mié)
-  // «tocaba» dos veces por semana y abría HS-22 y HS-23 seguidos. Si ya hay una
-  // instancia abierta de este periodo no se abre otra, pero la programación sí
-  // avanza: si no, el barrido volvería a intentarlo cada día.
-  // `forzar` (el botón «Generar ahora») salta la guarda: ahí es una persona
-  // quien decide abrir otra, y sabe lo que hace.
-  if (!opciones.forzar) {
-    const existente = await prisma.ticket.findFirst({
-      where: {
-        recurringTemplateId: tpl.id,
-        status: { notIn: ["CERRADO", "ANULADO"] },
-        createdAt: { gte: inicioDelPeriodo(tpl, ahora) },
-      },
-      select: { id: true },
-    });
-    if (existente) {
-      if (opciones.avanzar !== false) {
-        await prisma.recurringTicketTemplate.updateMany({
-          where: { id: tpl.id, nextRunAt: tpl.nextRunAt },
-          data: { nextRunAt: avanzarProgramacion(tpl, ahora) },
-        });
-      }
-      return null;
-    }
-  }
+  const { vencida, siguiente } = resolverProgramacion(tpl.nextRunAt, tpl, ahora);
+  if (automatica && !vencida) return null;
+  const periodo = vencida ? periodoDe(tpl.frequency, vencida) : null;
 
   const prefix = await resolverPrefijo(tpl);
 
@@ -164,53 +161,95 @@ export async function generarTicketRecurrente(
         })
       : [];
 
-  const ticket = await prisma.$transaction(async (tx) => {
-    // Reclamar la ejecución antes de crear: dos barridos simultáneos (reintento
-    // del workflow, doble disparo) leen la misma plantilla, pero solo uno logra
-    // mover `nextRunAt` desde el valor que leyó. El otro no crea nada.
-    if (opciones.avanzar !== false) {
+  const intentar = () =>
+    prisma.$transaction(async (tx) => {
+      // Reclamar antes de mirar: dos barridos simultáneos leen la misma
+      // plantilla, pero solo uno mueve `nextRunAt` desde el valor que leyó. El
+      // otro espera aquí a que el primero confirme y se va sin crear nada.
       const reclamada = await tx.recurringTicketTemplate.updateMany({
-        where: { id: tpl.id, nextRunAt: tpl.nextRunAt },
-        data: { lastRunAt: ahora, nextRunAt: avanzarProgramacion(tpl, ahora) },
+        where: { id: tpl.id, isActive: true, nextRunAt: tpl.nextRunAt },
+        data: { nextRunAt: siguiente },
       });
       if (reclamada.count === 0) return null;
-    }
 
-    const created = await tx.ticket.create({
-      data: {
-        title: tpl.title,
-        description: tpl.description,
-        priority: tpl.priority,
-        category: tpl.category,
-        assignedToId: tpl.assignedToId,
-        clientId: tpl.clientId,
-        planId: tpl.planId,
-        siteId: tpl.siteId,
-        createdById: actorId,
-        recurringTemplateId: tpl.id,
-        dueDate,
-        prefix,
-        number: await siguienteNumero(tx, prefix),
-        ...(revisores.length > 0
-          ? { reviewers: { connect: revisores.map((r) => ({ id: r.id })) } }
-          : {}),
-      },
-      select: { id: true, title: true },
+      const ocupado = periodo ? (await instanciaDelPeriodo(tx, tpl, periodo)) !== null : false;
+
+      // La programación avanza igual: si no, el barrido lo reintentaría a diario.
+      if (automatica && ocupado) return null;
+
+      const created = await tx.ticket.create({
+        data: {
+          title: tpl.title,
+          description: tpl.description,
+          priority: tpl.priority,
+          category: tpl.category,
+          assignedToId: tpl.assignedToId,
+          clientId: tpl.clientId,
+          planId: tpl.planId,
+          siteId: tpl.siteId,
+          createdById: autorId,
+          recurringTemplateId: tpl.id,
+          // «Generar ahora» sobre una fecha ya vencida atiende esa fecha, y por
+          // eso ocupa su periodo. Si no vencía nada, o ya estaba ocupado, es un
+          // extra y va sin clave.
+          recurrencePeriod: periodo && !ocupado ? periodo.clave : null,
+          recurrenceOrigin: origen.tipo,
+          dueDate,
+          prefix,
+          number: await siguienteNumero(tx, prefix),
+          ...(revisores.length > 0
+            ? { reviewers: { connect: revisores.map((r) => ({ id: r.id })) } }
+            : {}),
+        },
+        select: { id: true, title: true },
+      });
+
+      await createChecklistGroups(
+        { entityType: "TICKET", entityId: created.id },
+        normalizeChecklistGroups(tpl.checklist),
+        autorId,
+        tx,
+      );
+
+      await tx.recurringTicketTemplate.update({
+        where: { id: tpl.id },
+        data: { lastRunAt: ahora },
+      });
+
+      // Dentro de la transacción y no con `recordActivity`: el origen no puede
+      // perderse por un fallo suelto. Sin autor en la automática, para que se
+      // lea «La plataforma» y no el nombre de quien programó la recurrencia.
+      await tx.activityLog.create({
+        data: {
+          entityType: "TICKET",
+          entityId: created.id,
+          entityLabel: created.title.slice(0, 300),
+          action: automatica
+            ? "ticket.recurrence_auto_generated"
+            : "ticket.recurrence_manual_generated",
+          meta: { templateId: tpl.id, ...(periodo ? { period: periodo.clave } : {}) },
+          actorId: automatica ? null : origen.actor.id,
+          actorName: automatica ? null : (origen.actor.name ?? null),
+        },
+      });
+
+      return created;
     });
 
-    await createChecklistGroups(
-      { entityType: "TICKET", entityId: created.id },
-      normalizeChecklistGroups(tpl.checklist),
-      actorId,
-      tx,
-    );
-
-    return created;
-  });
-
-  if (!ticket) return null;
-
-  return { id: ticket.id, title: ticket.title, url: `/tickets/${ticket.id}` };
+  for (let intento = 1; ; intento++) {
+    try {
+      const ticket = await intentar();
+      if (!ticket) return null;
+      return { id: ticket.id, title: ticket.title, url: `/tickets/${ticket.id}` };
+    } catch (err) {
+      // Otra alta se llevó el consecutivo o el periodo. La transacción revirtió
+      // entera, así que se rehace: pedirá el número siguiente, o verá ocupado
+      // el periodo y solo avanzará la programación.
+      const choque = isUniqueViolation(err) ? ticketUniqueClash(err) : null;
+      const reintentable = choque === "number" || choque === "recurrence_period";
+      if (!reintentable || intento >= MAX_INTENTOS) throw err;
+    }
+  }
 }
 
 /**
@@ -222,7 +261,7 @@ export async function generarTicketRecurrente(
 export async function avisarTicketRecurrente(
   tpl: RecurringTicketTemplate & { assignedTo?: { name: string } | null },
   ticket: TicketGenerado,
-  autorNombre: string,
+  autor: { id: string; name: string },
 ): Promise<void> {
   const partes: string[] = [`"${ticket.title}"`];
   if (tpl.assignedTo?.name) partes.push(`Asignado a: ${tpl.assignedTo.name}`);
@@ -234,7 +273,7 @@ export async function avisarTicketRecurrente(
   await sendGChatNotification(
     "ticket_new",
     "Nuevo ticket recurrente",
-    `${autorNombre} programó: ${partes.join(" · ")}`,
+    `${autor.name} programó: ${partes.join(" · ")}`,
     ticket.url,
   ).catch(() => {});
 
@@ -267,19 +306,7 @@ export async function avisarTicketRecurrente(
     }
   }
 
-  // El canal externo, que además deja la entrada en el historial del ticket.
-  emitTicketHook("ticket.created", ticket.id, {
-    actor: { id: tpl.createdById, name: autorNombre },
-  });
-
-  // Y la marca de origen: sin ella «creado por Angel» no distingue el ticket
-  // que salió de la recurrencia del que abrió una persona.
-  recordActivity({
-    entityType: "TICKET",
-    entityId: ticket.id,
-    action: "ticket.recurrence_generated",
-    label: ticket.title,
-    meta: { templateId: tpl.id },
-    actor: { id: tpl.createdById, name: autorNombre },
-  });
+  // El canal externo. `emitHook` y no `emitTicketHook`, que además anotaría
+  // «creó el ticket» en el historial: el origen ya quedó escrito al crearlo.
+  void emitHook({ event: "ticket.created", actor: autor, load: () => ticketPayload(ticket.id) });
 }

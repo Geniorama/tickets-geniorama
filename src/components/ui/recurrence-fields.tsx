@@ -42,6 +42,8 @@ const previewDateFmt = new Intl.DateTimeFormat("es-CO", {
   day: "numeric",
   month: "short",
   year: "numeric",
+  // Las fechas programadas son medianoche UTC del día tecleado.
+  timeZone: "UTC",
 });
 
 const inputStyle: React.CSSProperties = {
@@ -89,12 +91,12 @@ export function useRecurrencePreview(value: RecurrenceValue) {
     };
     const label = describeRecurrence(pattern);
 
-    const start = value.startDate ? new Date(`${value.startDate}T00:00:00`) : null;
+    const start = value.startDate ? new Date(`${value.startDate}T00:00:00Z`) : null;
     if (!start || Number.isNaN(start.getTime())) return { label, dates: [] as Date[] };
 
     // La fecha de fin solo aplica cuando no hay plazo de vencimiento, igual que
     // al guardar: con plazo, lo que manda es el offset.
-    const end = offset === 0 && value.endDate ? new Date(`${value.endDate}T00:00:00`) : null;
+    const end = offset === 0 && value.endDate ? new Date(`${value.endDate}T00:00:00Z`) : null;
 
     const dates: Date[] = [];
     let cursor = start;

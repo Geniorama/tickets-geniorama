@@ -50,12 +50,18 @@ export function uniqueTargets(err: unknown): string[] {
 /**
  * Qué restricción de `tickets` chocó. `external_ref` significa que el ticket
  * ya existe; `number`, que otro alta se llevó el consecutivo y hay que pedir
- * el siguiente.
+ * el siguiente; `recurrence_period`, que esa recurrencia ya tiene su instancia
+ * del periodo.
  */
-export function ticketUniqueClash(err: unknown): "external_ref" | "number" | null {
+export function ticketUniqueClash(
+  err: unknown,
+): "external_ref" | "number" | "recurrence_period" | null {
   if (!isUniqueViolation(err)) return null;
   const targets = uniqueTargets(err);
   if (targets.some((t) => t.includes("external_ref") || t.includes("externalRef"))) return "external_ref";
+  if (targets.some((t) => t.includes("recurrence_period") || t.includes("recurrencePeriod"))) {
+    return "recurrence_period";
+  }
   if (targets.some((t) => t === "number" || t.includes("prefix_number"))) return "number";
   return null;
 }

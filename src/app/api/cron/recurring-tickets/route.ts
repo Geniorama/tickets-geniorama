@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
   for (const tpl of templates) {
     try {
-      const ticket = await generarTicketRecurrente(tpl, tpl.createdById, { ahora: now });
+      const ticket = await generarTicketRecurrente(tpl, { tipo: "AUTOMATICA" }, { ahora: now });
       if (!ticket) {
         skipped++;
         continue;
@@ -62,7 +62,10 @@ export async function POST(req: NextRequest) {
         .findUnique({ where: { id: tpl.createdById }, select: { name: true } })
         .catch(() => null);
 
-      await avisarTicketRecurrente(tpl, ticket, autor?.name ?? "La plataforma").catch(() => {});
+      await avisarTicketRecurrente(tpl, ticket, {
+        id: tpl.createdById,
+        name: autor?.name ?? "La plataforma",
+      }).catch(() => {});
     } catch (e) {
       errors.push({ id: tpl.id, message: e instanceof Error ? e.message : "Error desconocido" });
     }

@@ -1,4 +1,3 @@
-import { addDays, addMonths, addWeeks, getDate, getDay, setDate, lastDayOfMonth } from "date-fns";
 import type { RecurrenceFrequency } from "@/generated/prisma";
 
 export type RecurrencePattern = {
@@ -21,45 +20,57 @@ export function serializeDaysOfWeek(days: number[]): string {
   return [...new Set(days)].sort((a, b) => a - b).join(",");
 }
 
+/** Suma días en UTC, conservando la hora. */
+function sumarDias(fecha: Date, dias: number): Date {
+  const d = new Date(fecha);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d;
+}
+
+/**
+ * La ocurrencia que sigue a `from`.
+ *
+ * Todo en UTC, a propósito: las fechas programadas se guardan como medianoche
+ * UTC del día tecleado. Leerlas en la zona del proceso hacía que, con el
+ * servidor en Bogotá, un miércoles se viera como martes: la ocurrencia se
+ * corría un día y salían dos seguidas.
+ */
 export function computeNextRunAt(from: Date, pattern: RecurrencePattern): Date {
   const interval = Math.max(1, pattern.interval);
-  const base = new Date(from);
 
   if (pattern.frequency === "DIARIA") {
-    return addDays(base, interval);
+    return sumarDias(from, interval);
   }
 
   if (pattern.frequency === "SEMANAL") {
     const days = parseDaysOfWeek(pattern.daysOfWeek);
     if (days.length === 0) {
-      return addWeeks(base, interval);
+      return sumarDias(from, 7 * interval);
     }
 
-    const currentDay = getDay(base);
+    const currentDay = from.getUTCDay();
     const remainingInWeek = days.filter((d) => d > currentDay);
     if (remainingInWeek.length > 0) {
-      return addDays(base, remainingInWeek[0] - currentDay);
+      return sumarDias(from, remainingInWeek[0] - currentDay);
     }
-    const weeksToSkip = interval;
-    const firstDayNextCycle = days[0];
-    const daysUntilNext = 7 * weeksToSkip - currentDay + firstDayNextCycle;
-    return addDays(base, daysUntilNext);
+    return sumarDias(from, 7 * interval - currentDay + days[0]);
   }
 
   if (pattern.frequency === "MENSUAL") {
-    const targetDay = pattern.dayOfMonth ?? getDate(base);
-    let candidate = addMonths(base, interval);
-    if (targetDay === -1 || targetDay > 28) {
-      const last = lastDayOfMonth(candidate);
-      const day = targetDay === -1 ? getDate(last) : Math.min(targetDay, getDate(last));
-      candidate = setDate(candidate, day);
-    } else {
-      candidate = setDate(candidate, targetDay);
-    }
+    const targetDay = pattern.dayOfMonth ?? from.getUTCDate();
+    // Primero el mes, con día 1 para que un 31 no salte al mes siguiente; luego
+    // el día, recortado al último que exista.
+    const candidate = new Date(from);
+    candidate.setUTCDate(1);
+    candidate.setUTCMonth(candidate.getUTCMonth() + interval);
+    const ultimo = new Date(
+      Date.UTC(candidate.getUTCFullYear(), candidate.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    candidate.setUTCDate(targetDay === -1 ? ultimo : Math.min(Math.max(targetDay, 1), ultimo));
     return candidate;
   }
 
-  return addDays(base, 1);
+  return sumarDias(from, 1);
 }
 
 export function describeRecurrence(pattern: RecurrencePattern): string {
