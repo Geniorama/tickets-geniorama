@@ -24,7 +24,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Priority } from "@/generated/prisma";
 import { isStaff } from "@/lib/roles";
-import { canOpenModule } from "@/lib/access/can";
+import { canSeeBilling, NO_BILLING_ACCESS_REASON } from "@/lib/genia/billing-access";
 import { canAccessTicket } from "@/lib/ticket-access";
 import { clientHasPlanFeature } from "@/lib/plans.server";
 import { getEffectiveExpiresAt, daysUntilExpiry } from "@/lib/plans";
@@ -322,8 +322,8 @@ async function servicesOf(companyIds: string[]) {
 async function billingOf(client: AgentClient) {
   // «Mi facturación» la autoriza un administrador cliente por cliente: el bot
   // no puede ser una puerta trasera a lo que la plataforma no le enseña.
-  if (!(await canOpenModule(client, "PORTAL_FACTURACION"))) {
-    return { available: false as const, reason: "Este cliente no tiene autorizado ver su facturación." };
+  if (!(await canSeeBilling(client))) {
+    return { available: false as const, reason: NO_BILLING_ACCESS_REASON };
   }
   const facturas = await facturasDeCliente(client.id);
   const pendientes = facturas.filter((f) => f.estado !== "PAGADA");

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError, apiOk, readJson, requireAgentActor } from "@/lib/api/respond";
+import { historyWithoutBilling } from "@/lib/genia/billing-access";
 import { phoneToE164, recentHistory, saveMessage } from "@/lib/api/agent-messages";
 import { prisma } from "@/lib/prisma";
 import { notifyMany } from "@/lib/notify";
@@ -14,7 +15,8 @@ import { notifyMany } from "@/lib/notify";
  * `user` es lo que escribió el cliente (entrante) y `assistant` lo que contestó
  * el agente (saliente). Con `waMessageId` es idempotente: si Meta reintenta el
  * webhook responde `duplicate: true` sin guardar de nuevo. Con `history` > 0
- * devuelve además los últimos mensajes.
+ * devuelve además los últimos mensajes, sin las respuestas sobre facturación si
+ * el cliente no tiene «Mi facturación».
  *
  * `error` (solo con `assistant`) marca que el agente falló y el cliente recibió
  * el mensaje de respaldo: se guarda y se avisa a los administradores con un
@@ -46,7 +48,7 @@ export async function POST(req: Request) {
 
   // Si hay una sola cuenta con ese número, el mensaje queda ligado a ella.
   const owners = await prisma.user.findMany({
-    where: { whatsappPhone: p.e164, role: "CLIENTE", isActive: true }, select: { id: true }, take: 2,
+    where: { whatsappPhone: p.e164, role: "CLIENTE", isActive: true }, select: { id: true, role: true }, take: 2,
   });
 
   const saved = await saveMessage({
@@ -66,7 +68,12 @@ export async function POST(req: Request) {
     {
       id: saved.id,
       duplicate: saved.duplicate,
-      ...(parsed.data.history > 0 ? { history: await recentHistory(p.e164, parsed.data.history) } : {}),
+      ...(parsed.data.history > 0 ? {
+            history: await historyWithoutBilling(
+              owners.length === 1 ? owners[0] : null,
+              await recentHistory(p.e164, parsed.data.history),
+            ),
+          } : {}),
     },
     saved.duplicate ? 200 : 201,
   );
